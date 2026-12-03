@@ -101,6 +101,7 @@ function PQRSForm() {
         data.append("entidad", formData.entidad);
         data.append("funcionario", formData.funcionario);
         data.append("descripcion", formData.descripcion);
+        data.append("origen", "landing_radiologos");
 
         try {
             setLoading(true);

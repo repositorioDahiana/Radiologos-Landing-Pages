@@ -158,7 +158,7 @@ export const headquarters = [
       city: "Pereira",
       image: sanRafaelImg,
       title: "Radiólogos Asociados Sede ESE Salud del Centro",
-      address: "Carrera 18 No. 12-75 Torre 2 Local 208",
+      address: "Cra. 7 #40-40",
       maps: "https://maps.google.com/?q=Carrera+7+40-34+Pereira",
       schedule1: "L-V: 8:00 a.m. – 5:00 p.m.",
       schedule2: "S: 8:00 a.m. – 12:00 p.m.",

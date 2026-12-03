@@ -138,7 +138,7 @@ function OurSpecialists() {
       {
           id: 14,
           name: "Dr. Luis Fernando Grisales",
-          specialty: "Director Científico Médico Especialista en radiología , Fellow en Próstata ",
+          specialty: "Director Científico, Médico Especialista en radiología , Fellow en Próstata ",
           experience: "Radiólogo",
           image: doc14,
       },

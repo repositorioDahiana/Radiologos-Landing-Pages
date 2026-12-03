@@ -51,6 +51,7 @@ function ApplySection() {
         data.append("telefono", formData.telefono);
         data.append("profesion", formData.profesion);
         data.append("linkedin", formData.linkedin);
+        data.append("origen", "landing_radiologos");
 
         if (formData.hoja_vida) {
             data.append("hoja_vida", formData.hoja_vida);

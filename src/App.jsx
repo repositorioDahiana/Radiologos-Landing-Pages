@@ -19,10 +19,13 @@ import Location from "./pages/Location";
 import DataProtection from "./pages/DataProtection";
 import Services360 from "./pages/Services360";
 
+import ImageModal from "./components/layouts/ImageModal";
+
 function App() {
   return (
     <Router>
       <ScrollToTop />
+      {/* <ImageModal imageUrl="/Comunicado_v3.jpg" /> */}
       <div className="header-wrapper">
         <Navbar />
         <MainMenu />
