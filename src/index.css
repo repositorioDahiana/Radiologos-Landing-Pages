@@ -624,6 +624,14 @@
   margin:0;
 }
 
+.footer-certificacion-logo {
+  max-width: 100px;
+  max-height: 65px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
 
 .google-rating{
   display:flex;

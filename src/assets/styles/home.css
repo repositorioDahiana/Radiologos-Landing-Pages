@@ -1578,6 +1578,7 @@ body {
   position: relative;
   padding: 80px 20px;
   background-color: var(--bg-card-soft);
+  overflow: hidden;
 }
 
 .agreements-preview__container {
@@ -1588,7 +1589,7 @@ body {
 .agreements-preview__header {
   text-align: center;
   max-width: 700px;
-  margin: 0 auto 50px;
+  margin: 0 auto 40px;
 }
 
 .agreements-preview__title {
@@ -1599,7 +1600,6 @@ body {
   color: var(--color-text-dark);
 }
 
-/* Aplicando tu máscara de degradado azul en el span */
 .agreements-preview__title span {
   background: var(--gradient-title);
   -webkit-background-clip: text;
@@ -1612,125 +1612,72 @@ body {
   line-height: 1.7;
   color: var(--color-text-body);
   margin-top: 20px;
+  margin-bottom: 24px;
 }
 
 .agreements-preview__line {
   width: 80px;
   height: 4px;
+  background: var(--gradient-line, var(--gradient-title));
   margin: 0 auto;
+  border-radius: 4px;
 }
 
-.agreements-preview__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-  gap: 30px;
+/* Marquee / Carrusel de Íconos único */
+.agreements-preview__marquee-container {
+  overflow: hidden;
+  width: 100%;
+  padding: 30px 0;
   margin-bottom: 50px;
 }
 
-/* TARJETAS DE CONVENIOS CON TUS BORDES Y SOMBRAS */
-.agreement-card {
-  background: var(--color-white);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border-light);
-  overflow: hidden;
-  box-shadow: var(--shadow-card);
-  transition: var(--transition-base);
-  display: flex;
-  flex-direction: column;
-}
-
-.agreement-card:hover {
-  transform: translateY(-5px);
-  box-shadow: var(--shadow-card-hover);
-  border-color: var(--color-border-soft);
-}
-
-.agreement-card__content {
-  padding: 28px 24px 14px;
-}
-
-.agreement-card__title {
-  font-family: var(--font-title);
-  font-size: 1.35rem;
-  font-weight: 700;
-  color: var(--color-blue-dark);
-  margin-bottom: 10px;
-  line-height: 1.3;
-
-  /* 🌟 Mantiene alineadas las tarjetas tengan 1 o 2 líneas de título */
-  min-height: 3.5rem; /* Reserva el espacio de hasta 2 líneas de alto */
-  display: flex;
-  align-items: center; /* Centra verticalmente los títulos cortos de una sola línea */
-  justify-content: center; /* Mantener centrado si tu diseño es centrado */
-}
-
-.agreement-card__description {
-  font-size: 0.95rem;
-  line-height: 1.55;
-  color: var(--color-text-body);
-}
-
-/* MARQUEE INTERNO */
-.agreement-card__marquee-container {
-  overflow: hidden;
-  width: 100%;
-  padding: 20px 0;
-  background: var(--bg-grid-line); /* Integrado con tu token de fondo de rejilla */
-  border-top: 1px dashed var(--color-border-soft);
-  margin-top: auto;
-}
-
-.agreement-card__marquee {
+.agreements-preview__marquee {
   display: flex;
   width: max-content;
-  /* La duración por defecto, se sobrescribe en React para que sea constante sin importar la cantidad */
-  animation: marquee 20s linear infinite; 
-  gap: 32px;
-  padding: 0 15px;
+  animation: marquee-single 60s linear infinite;
+  gap: 40px;
   will-change: transform;
 }
 
-.agreement-card__marquee:hover {
+.agreements-preview__marquee:hover {
   animation-play-state: paused;
 }
 
-.agreement-card__ally {
+.agreements-preview__ally {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  gap: 12px;
-  width: 120px;
+  justify-content: center;
+  gap: 10px;
+  min-width: 90px;
 }
 
-.agreement-card__ally-icon {
-  width: 75px;
-  height: 75px;
+.agreements-preview__ally-icon {
+  width: 80px;
+  height: 80px;
   object-fit: contain;
-  transition: var(--transition-fast);
+  transition: var(--transition-fast, transform 0.3s ease);
 }
 
-.agreement-card__ally:hover .agreement-card__ally-icon {
-  transform: scale(1.08);
+.agreements-preview__ally:hover .agreements-preview__ally-icon {
+  transform: scale(1.15);
 }
 
-.agreement-card__ally-name {
-  font-size: 0.8rem;
+.agreements-preview__ally-name {
+  font-size: 0.85rem;
   font-weight: 600;
   color: var(--color-text-soft);
   text-align: center;
-  width: 100%;
-  white-space: normal;
-  word-wrap: break-word;
+  white-space: nowrap;
 }
 
-/* KEYFRAMES DEL EFECTO INFINITO */
-@keyframes marquee {
+/* Compensa la mitad del gap (40px / 2 = 20px) para que el bucle sea exacto */
+@keyframes marquee-single {
   0% {
     transform: translateX(0);
   }
   100% {
-    transform: translateX(calc(-50% - 16px));
+    transform: translateX(calc(-50% - 20px));
   }
 }
 
@@ -1739,18 +1686,215 @@ body {
   justify-content: center;
 }
 
-/* RESPONSIVE */
 @media (max-width: 768px) {
   .agreements-preview {
     padding: 60px 20px;
   }
-  .agreements-preview__grid {
-    grid-template-columns: 1fr;
-    gap: 20px;
+
+  .agreements-preview__marquee {
+    gap: 25px;
+  }
+
+  @keyframes marquee-single {
+    0% {
+      transform: translateX(0);
+    }
+    100% {
+      transform: translateX(calc(-50% - 12.5px));
+    }
   }
 }
 
+/* ==========================================
+   SECCIÓN DE NOVEDADES (CARRUSEL DE IMÁGENES)
+   ========================================== */
+.news-section {
+  padding: 72px 20px;
+  background: var(--bg-grid-line);
+}
 
+.news-section__container {
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.news-section__header {
+  text-align: center;
+  max-width: 720px;
+  margin: 0 auto 40px;
+}
+
+.news-section__title {
+  font-family: var(--font-title);
+  margin-bottom: 16px;
+  font-size: clamp(2.3rem, 5vw, 3.5rem);
+  font-weight: 700;
+  color: var(--color-text-dark);
+}
+
+.news-section__title span {
+  background: var(--gradient-title);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.news-section__description {
+  font-size: 1.05rem;
+  line-height: 1.7;
+  color: var(--color-text-body);
+  margin-top: 16px;
+}
+
+.news-section__line {
+  width: 80px;
+  height: 4px;
+  margin: 20px auto 0;
+  border-radius: 999px;
+  background: var(--gradient-title);
+}
+
+/* CONTENEDOR DEL CARRUSEL */
+.news-section__carousel-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.news-section__viewport {
+  width: 100%;
+  overflow-x: hidden;
+  padding: 12px 4px;
+}
+
+.news-section__track {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: max-content;
+}
+
+/* TARJETA DE IMAGEN EN TAMAÑO MODERADO */
+.news-section__item {
+  flex: 0 0 250px;
+  width: 250px;
+  height: 175px;
+  padding: 0;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-light);
+  background: var(--color-white);
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: var(--transition-base);
+}
+
+.news-section__item:hover {
+  transform: translateY(-5px);
+  box-shadow: var(--shadow-card-hover);
+  border-color: var(--color-border-soft);
+}
+
+.news-section__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* FLECHAS DEL CARRUSEL */
+.news-section__arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border-light);
+  background: var(--color-white);
+  color: var(--color-blue-dark, #0f172a);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: var(--transition-fast, 0.2s ease);
+}
+
+.news-section__arrow:hover {
+  transform: translateY(-50%) scale(1.06);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.news-section__arrow--prev {
+  left: 6px;
+}
+
+.news-section__arrow--next {
+  right: 6px;
+}
+
+/* MODAL PARA VER LA IMAGEN EN GRANDE */
+.news-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(10, 15, 28, 0.84);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.news-modal__box {
+  position: relative;
+  max-width: min(92vw, 920px);
+  max-height: 88vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.news-modal__img {
+  max-width: 100%;
+  max-height: 85vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.news-modal__close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border-light);
+  background: var(--color-white);
+  color: var(--color-text-dark);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-card-hover);
+}
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+  .news-section {
+    padding: 56px 16px;
+  }
+
+  .news-section__item {
+    flex: 0 0 205px;
+    width: 205px;
+    height: 150px;
+  }
+}
 
 
 

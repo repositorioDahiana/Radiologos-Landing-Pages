@@ -1,260 +1,448 @@
-import { useRef, useEffect } from "react";
+
+import { useRef, useEffect, useState } from "react";
 
 import doc1 from "../../assets/images/Doctor1.webp";
 import doc2 from "../../assets/images/Doctor2.webp";
 import doc3 from "../../assets/images/Doctor3.webp";
 import doc4 from "../../assets/images/Doctor4.webp";
-import doc5 from "../../assets/images/Doctor5.webp";
-import doc6 from "../../assets/images/Doctor6.webp";
-import doc7 from "../../assets/images/Doctor7.webp";
-import doc8 from "../../assets/images/Doctor8.webp";
-import doc9 from "../../assets/images/Doctor9.webp";
-import doc10 from "../../assets/images/Doctor13.webp";
-import doc11 from "../../assets/images/Doctor11.webp";
-import doc12 from "../../assets/images/Doctor12.webp";
-import doc13 from "../../assets/images/Doctor10.webp";
-import doc14 from "../../assets/images/Doctor14.webp";
-import doc15 from "../../assets/images/Doctor15.webp";
-import doc16 from "../../assets/images/Doctor16.webp";
+
+const API_URL = import.meta.env.VITE_API_URL;
+const ORGANIZACION_ID = 1;
+
+// ==========================================
+// COMPONENTE PRINCIPAL
+// ==========================================
 
 function OurSpecialists() {
-  const specialistCarouselRef = useRef(null);
-  const isScrollingRef = useRef(false);
-  const isHoveredRef = useRef(false);
+    const specialistCarouselRef = useRef(null);
+    const isScrollingRef = useRef(false);
+    const isHoveredRef = useRef(false);
 
-  useEffect(() => {
-    const container = specialistCarouselRef.current;
-    let animationFrameId;
+    const [specialistsData, setSpecialistsData] = useState([]);
+    const [loading, setLoading] = useState(true);
 
-    const autoScroll = () => {
-      if (container && !isScrollingRef.current && !isHoveredRef.current) {
-        container.scrollLeft += 1;
+    // ==========================================
+    // HOME SESION - SESION 3
+    // ==========================================
+
+    const [homeSesion, setHomeSesion] = useState({
+        titulo: "Nuestros",
+        titulo_resaltado: "Especialistas",
+        descripcion:
+            "Contamos con un equipo médico de primer nivel, altamente calificado y comprometido con brindarte un diagnóstico preciso y una atención con calidez humana.",
+    });
+
+    // ==========================================
+    // ESPECIALISTAS LOCALES DE RESPALDO
+    // ==========================================
+
+    const fallbackSpecialists = [
+        {
+            id: 1,
+            name: "Dr. Carlos Felipe Hurtado",
+            specialty: "Médico Especialista en Radiología Intervencionista",
+            experience: "Radiólogo Intervencionista",
+            image: doc1,
+        },
+        {
+            id: 2,
+            name: "Dr. Juan Pablo Camacho Calderón",
+            specialty: "Médico Especialista en Radiología Intervencionista",
+            experience: "Radiólogo Intervencionista",
+            image: doc2,
+        },
+        {
+            id: 3,
+            name: "Dra. Diana Cristina Ramírez Mesías",
+            specialty: "Médica Especialista en Medicina Internista / Subespecialista en Cardiología",
+            experience: "Especialista en Medicina Internista",
+            image: doc3,
+        },
+        {
+            id: 4,
+            name: "Dr. Carlos Andres Montoya Hidalgo",
+            specialty: "Médico Especialista en Radiología Intervencionista",
+            experience: "Radiólogo Intervencionista",
+            image: doc4,
+        },
+    ];
+
+    // ==========================================
+    // CONSUMIR HOME SESION DESDE LARAVEL
+    // SESION 3
+    // ==========================================
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        const obtenerHomeSesion = async () => {
+            try {
+                const baseUrl = API_URL?.replace(/\/$/, "");
+
+                if (!baseUrl) {
+                    console.warn("No se ha configurado VITE_API_URL");
+                    return;
+                }
+
+                const response = await fetch(
+                    `${baseUrl}/organizaciones/${ORGANIZACION_ID}/home-sesiones/3`,
+                    {
+                        signal: controller.signal,
+                        headers: {
+                            Accept: "application/json",
+                        },
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Error al consultar Home Sesion 3");
+                }
+
+                const result = await response.json();
+
+                console.log("HOME SESION 3:", result);
+
+                if (result.success && result.data) {
+                    setHomeSesion({
+                        titulo: result.data.titulo || "Nuestros",
+                        titulo_resaltado:
+                            result.data.titulo_resaltado || "Especialistas",
+                        descripcion:
+                            result.data.descripcion ||
+                            "Contamos con un equipo médico de primer nivel, altamente calificado y comprometido con brindarte un diagnóstico preciso y una atención con calidez humana.",
+                    });
+                }
+            } catch (error) {
+                if (error.name !== "AbortError") {
+                    console.error(
+                        "Error cargando Home Sesion 3:",
+                        error
+                    );
+                }
+            }
+        };
+
+        obtenerHomeSesion();
+
+        return () => controller.abort();
+    }, []);
+
+    // ==========================================
+    // CONSULTAR ESPECIALISTAS EN LARAVEL
+    // ==========================================
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        const fetchSpecialists = async () => {
+            try {
+                const baseUrl = API_URL?.replace(/\/$/, "");
+
+                if (!baseUrl) {
+                    console.warn("No se ha configurado VITE_API_URL");
+                    setSpecialistsData(fallbackSpecialists);
+                    return;
+                }
+
+                const response = await fetch(
+                    `${baseUrl}/organizaciones/${ORGANIZACION_ID}/especialistas`,
+                    {
+                        signal: controller.signal,
+                        headers: {
+                            Accept: "application/json",
+                        },
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Error al consultar especialistas");
+                }
+
+                const result = await response.json();
+
+                console.log("ESPECIALISTAS DE LARAVEL:", result);
+
+                if (
+                    result.success &&
+                    Array.isArray(result.data) &&
+                    result.data.length > 0
+                ) {
+                    const formattedSpecialists = result.data.map((item) => ({
+                        id: item.id,
+                        name: item.nombre,
+                        specialty: item.especialidad || "",
+                        experience:
+                            item.categoria ||
+                            item.especialidad ||
+                            "Especialista",
+                        image: item.fotografia || null,
+                    }));
+
+                    // Se muestran TODOS los registros de Laravel
+                    setSpecialistsData(formattedSpecialists);
+                } else {
+                    setSpecialistsData(fallbackSpecialists);
+                }
+            } catch (error) {
+                if (error.name !== "AbortError") {
+                    console.error("Error cargando especialistas:", error);
+                    setSpecialistsData(fallbackSpecialists);
+                }
+            } finally {
+                if (!controller.signal.aborted) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        fetchSpecialists();
+
+        return () => controller.abort();
+    }, []);
+
+    // ==========================================
+    // DUPLICAR ESPECIALISTAS PARA EL CARRUSEL
+    // ==========================================
+
+    const duplicatedSpecialists = [
+        ...specialistsData,
+        ...specialistsData,
+    ];
+
+    // ==========================================
+    // DESPLAZAMIENTO AUTOMATICO DEL CARRUSEL
+    // ==========================================
+
+    useEffect(() => {
+        const container = specialistCarouselRef.current;
+
+        if (!container || loading || specialistsData.length === 0) {
+            return;
+        }
+
+        let animationFrameId;
+
+        const autoScroll = () => {
+            if (!isScrollingRef.current && !isHoveredRef.current) {
+                const jumpDistance = container.scrollWidth / 2;
+
+                if (jumpDistance > 0) {
+                    container.scrollLeft += 1;
+
+                    if (container.scrollLeft >= jumpDistance) {
+                        container.scrollLeft = 0;
+                    }
+                }
+            }
+
+            animationFrameId = requestAnimationFrame(autoScroll);
+        };
+
+        animationFrameId = requestAnimationFrame(autoScroll);
+
+        return () => cancelAnimationFrame(animationFrameId);
+    }, [loading, specialistsData]);
+
+    // ==========================================
+    // NAVEGACION MANUAL
+    // ==========================================
+
+    const handleScroll = (direction) => {
+        const container = specialistCarouselRef.current;
+
+        if (!container || loading) return;
+
+        isScrollingRef.current = true;
 
         const jumpDistance = container.scrollWidth / 2;
+        const scrollAmount = 340;
 
-        if (container.scrollLeft >= jumpDistance) {
-          container.scrollLeft = 0; 
+        if (direction === "left") {
+            if (container.scrollLeft <= 10) {
+                container.scrollLeft = jumpDistance;
+            }
+
+            container.scrollBy({
+                left: -scrollAmount,
+                behavior: "smooth",
+            });
+        } else {
+            if (
+                container.scrollLeft >=
+                jumpDistance - scrollAmount
+            ) {
+                container.scrollLeft -= jumpDistance;
+            }
+
+            container.scrollBy({
+                left: scrollAmount,
+                behavior: "smooth",
+            });
         }
-      }
-      animationFrameId = requestAnimationFrame(autoScroll);
+
+        setTimeout(() => {
+            isScrollingRef.current = false;
+        }, 600);
     };
 
-    animationFrameId = requestAnimationFrame(autoScroll);
-    return () => cancelAnimationFrame(animationFrameId);
-  }, []);
-  
-  const specialists = [
-      {
-        id: 1,
-        name: "Dr. Carlos Felipe Hurtado",
-        specialty: "Médico Especialista en Radiología Intervencionista",
-        experience: "Radiólogo Intervencionista",
-        image: doc1,
-      },
-      {
-        id: 2,
-        name: "Dr. Juan Pablo Camacho Calderón",
-        specialty: "Médico Especialista en Radiología Intervencionista",
-        experience: "Radiólogo Intervencionista",
-        image: doc2,
-      },
-      {
-        id: 3,
-        name: "Dra. Diana Cristina Ramírez Mesías",
-        specialty: "Médica Especialista en Medicina Internista / Subespecialista en Cardiología",
-        experience: "Especialista en Medicina Internista",
-        image: doc3,
-      },
-      {
-        id: 4,
-        name: "Dr. Carlos Andres Montoya Hidalgo",
-        specialty: "Médico Especialista en Radiología Intervencionista",
-        experience: "Radiólogo Intervencionista",
-        image: doc4,
-      },
-      {
-        id: 5,
-        name: "Dra. Diana Marcela Montoya",
-        specialty: "Medica Especialista en  Radiología, Fellow  en patología mamaria",
-        experience: "Radiólogo",
-        image: doc5,
-      },
-      {
-        id: 6,
-        name: "Dra. Paula Ximena Burbano Gutiérrez",
-        specialty: "Especialista en Medicina Internista /Subespecialista en Cardiología",
-        experience: "Especialista en Medicina Internista",
-        image: doc6,
-      },
-      {
-        id: 7,
-        name: "Dra. Ana Carolina Torres",
-        specialty: "Médico Radiólogo",
-        experience: "Radiólogo",
-        image: doc7,
-      },
-      {
-        id: 8,
-        name: "Dr. Juan Mauricio Cárdenas Castellanos",
-        specialty: "Médico Especialista en Medicina Internista /Subespecialista en Cardiología",
-        experience: "Especialista en Medicina Internista",
-        image: doc8,
-      },
-      {
-        id: 9,
-        name: "Dr. Andrés Felipe Usma",
-        specialty: "Médico General / Apoyo Sedaciones y Contraste",
-        experience: "Médico General",
-        image: doc9,
-      },
-      {
-        id: 10,
-        name: "Dr Oscar Vallejo Giraldo",
-        specialty: "Médico Especialista en Radiología, Fellow Ecocardiografía FetalFellow neurosonografia-fetal",
-        experience: "Radiólogo",
-        image: doc10,
-      },
-      {
-        id: 11,
-        name: "Dra. Sandra Lorena Díaz Guerrero",
-        specialty: "Médica especialista en radiología , Fellow en mama ",
-        experience: "Radiólogo",
-        image: doc11,
-      },
-      {
-        id: 12,
-        name: "Dr. Juan Pablo Arismendy Muñoz",
-        specialty: "Médico Especialista en Radiología ",
-        experience: "Radiólogo",
-        image: doc12,
-      },
-      {
-        id: 13,
-        name: "Dra. Laura Melina López",
-        specialty: "Médica Especialista en Ginecología y Obstetricia",
-        experience: "Ginecóloga",
-        image: doc13,
-      },
-      {
-          id: 14,
-          name: "Dr. Luis Fernando Grisales",
-          specialty: "Director Científico, Médico Especialista en radiología , Fellow en Próstata ",
-          experience: "Radiólogo",
-          image: doc14,
-      },
-      {
-        id: 15,
-        name: "Dr. Jairo Leon Acevedo",
-        specialty: "Médico Internista / Especialista en Cardióloga / Subespecialista en diagnostico no invasivo",
-        experience: "Cardiólogo",
-        image: doc15,
-      },
-      {
-        id: 16,
-        name: "Dr. Alonso Gómez García",
-        specialty: "Médico Especialista en Pediatría, subespecialista en Cardiología pediátrica hemodinamia en cardiopatías congénitas",
-        experience: "Cardiólogo Pediátria",
-        image: doc16,
-      },
-  ];
+    // ==========================================
+    // SKELETONS DURANTE LA CARGA
+    // ==========================================
 
-  const duplicatedSpecialists = [...specialists, ...specialists];
-
-  const handleScroll = (direction) => {
-    const container = specialistCarouselRef.current;
-    if (container) {
-      isScrollingRef.current = true;
-
-      const jumpDistance = container.scrollWidth / 2;
-      const scrollAmount = 340; 
-
-      if (direction === "left") {
-        if (container.scrollLeft <= 10) {
-          container.scrollLeft = jumpDistance;
-        }
-        container.scrollBy({ left: -scrollAmount, behavior: "smooth" });
-      } else {
-        if (container.scrollLeft >= jumpDistance - scrollAmount) {
-          container.scrollLeft = container.scrollLeft - jumpDistance;
-        }
-        container.scrollBy({ left: scrollAmount, behavior: "smooth" });
-      }
-
-      setTimeout(() => {
-        isScrollingRef.current = false;
-      }, 600);
-    }
-  };
-
-  return (
-    <section className="specialists">
-      <div className="specialists__container">
-
-        <div className="specialists__header">
-          <h2 className="specialists__title">
-            Nuestros <span className="text-gradient-blue">Especialistas</span>
-          </h2>
-          <p className="specialists__description">
-            Contamos con un equipo médico de primer nivel, altamente calificado y comprometido con brindarte un diagnóstico preciso y una atención con calidez humana.
-          </p>
-          <div className="specialists__line section-line-blue"></div>
-        </div>
-
-        <div 
-          className="specialists__carousel-container"
-          onMouseEnter={() => { isHoveredRef.current = true; }}
-          onMouseLeave={() => { isHoveredRef.current = false; }}
-        >
-          
-          <button 
-            className="specialist-nav-btn specialist-nav-btn--left" 
-            onClick={() => handleScroll("left")}
-            aria-label="Anterior"
-          >
-            ‹
-          </button>
-
-          <div className="specialists__carousel-wrapper" ref={specialistCarouselRef}>
-            <div className="specialists__carousel">
-              {duplicatedSpecialists.map((doctor, index) => (
-                <article 
-                  key={`${doctor.id}-${index}`} 
-                  className="specialists__card"
+    const SkeletonCards = () => (
+        <>
+            {[1, 2, 3, 4].map((item) => (
+                <article
+                    className="specialists__card specialists__skeleton"
+                    key={item}
                 >
-                  <div className="specialists__image-box">
-                    <img 
-                      src={doctor.image} 
-                      alt={doctor.name} 
-                      className="specialists__img" 
-                    />
-                    <div className="specialists__badge">
-                      {doctor.experience}
+                    <div className="specialists__image-box skeleton-image">
+                        <div className="skeleton-shimmer"></div>
                     </div>
-                  </div>
 
-                  <div className="specialists__card-body">
-                    <h3 className="specialists__card-name">{doctor.name}</h3>
-                    <div className="specialists__card-divider"></div>
-                    <p className="specialists__card-specialty">{doctor.specialty}</p>
-                  </div>
+                    <div className="specialists__card-body">
+                        <div className="skeleton-line skeleton-name"></div>
+
+                        <div className="specialists__card-divider"></div>
+
+                        <div className="skeleton-line skeleton-text"></div>
+
+                        <div className="skeleton-line skeleton-text short"></div>
+                    </div>
                 </article>
-              ))}
+            ))}
+        </>
+    );
+
+    // ==========================================
+    // VISTA
+    // ==========================================
+
+    return (
+        <section className="specialists">
+            <div className="specialists__container">
+
+                {/* HEADER */}
+
+                <div className="specialists__header">
+
+                    <h2 className="specialists__title">
+                        {homeSesion.titulo}{" "}
+                        <span className="text-gradient-blue">
+                            {homeSesion.titulo_resaltado}
+                        </span>
+                    </h2>
+
+                    <p className="specialists__description">
+                        {homeSesion.descripcion}
+                    </p>
+
+                    <div className="specialists__line section-line-blue"></div>
+
+                </div>
+
+                {/* CARRUSEL */}
+
+                <div
+                    className="specialists__carousel-container"
+                    onMouseEnter={() => {
+                        isHoveredRef.current = true;
+                    }}
+                    onMouseLeave={() => {
+                        isHoveredRef.current = false;
+                    }}
+                >
+
+                    {/* FLECHA IZQUIERDA */}
+
+                    <button
+                        className="specialist-nav-btn specialist-nav-btn--left"
+                        onClick={() => handleScroll("left")}
+                        aria-label="Anterior"
+                        disabled={loading}
+                    >
+                        ‹
+                    </button>
+
+                    {/* CONTENEDOR DE TARJETAS */}
+
+                    <div
+                        className="specialists__carousel-wrapper"
+                        ref={specialistCarouselRef}
+                    >
+                        <div className="specialists__carousel">
+
+                            {loading ? (
+                                <SkeletonCards />
+                            ) : (
+                                duplicatedSpecialists.map((doctor, index) => (
+                                    <article
+                                        key={`${doctor.id}-${index}`}
+                                        className="specialists__card"
+                                    >
+                                        <div className="specialists__image-box">
+
+                                            <img
+                                                src={
+                                                    doctor.image ||
+                                                    fallbackSpecialists[
+                                                        index % fallbackSpecialists.length
+                                                    ].image
+                                                }
+                                                alt={doctor.name}
+                                                className="specialists__img"
+                                                loading="lazy"
+                                                onError={(e) => {
+                                                    e.currentTarget.onerror = null;
+                                                    e.currentTarget.src =
+                                                        fallbackSpecialists[
+                                                            index % fallbackSpecialists.length
+                                                        ].image;
+                                                }}
+                                            />
+
+                                            <div className="specialists__badge">
+                                                {doctor.experience}
+                                            </div>
+
+                                        </div>
+
+                                        <div className="specialists__card-body">
+
+                                            <h3 className="specialists__card-name">
+                                                {doctor.name}
+                                            </h3>
+
+                                            <div className="specialists__card-divider"></div>
+
+                                            <p className="specialists__card-specialty">
+                                                {doctor.specialty}
+                                            </p>
+
+                                        </div>
+                                    </article>
+                                ))
+                            )}
+
+                        </div>
+                    </div>
+
+                    {/* FLECHA DERECHA */}
+
+                    <button
+                        className="specialist-nav-btn specialist-nav-btn--right"
+                        onClick={() => handleScroll("right")}
+                        aria-label="Siguiente"
+                        disabled={loading}
+                    >
+                        ›
+                    </button>
+
+                </div>
+
             </div>
-          </div>
-
-          <button 
-            className="specialist-nav-btn specialist-nav-btn--right" 
-            onClick={() => handleScroll("right")}
-            aria-label="Siguiente"
-          >
-            ›
-          </button>
-
-        </div>
-
-      </div>
-    </section>
-  );
+        </section>
+    );
 }
 
 export default OurSpecialists;

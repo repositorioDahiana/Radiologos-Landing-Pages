@@ -1,15 +1,47 @@
-import logoCedicaf from "../../assets/Iconos/logo-cedicaf.png";
-import logoDiaxme from "../../assets/Iconos/logo-dioxme.png";
-import consultarCitaIcon from "../../assets/Iconos/consultarita.png";
-import telefonoIcon from "../../assets/Iconos/telefono.png";
-import resultadosIcon from "../../assets/Iconos/resultados.png";
-import pseIcon from "../../assets/Iconos/pse.png";
+
+import { useEffect, useState } from "react";
+
+const API_URL = import.meta.env.VITE_API_URL;
+const ORGANIZACION_ID = 1;
 
 function Navbar() {
+  const [menu, setMenu] = useState([]);
+
+  useEffect(() => {
+    const obtenerMenu = async () => {
+      try {
+        const response = await fetch(
+          `${API_URL}/menu-superior/${ORGANIZACION_ID}`
+        );
+
+        if (!response.ok) {
+          throw new Error("Error al consultar el menú superior");
+        }
+
+        const resultado = await response.json();
+
+        setMenu(resultado.data || []);
+      } catch (error) {
+        console.error("Error cargando menú superior:", error);
+      }
+    };
+
+    obtenerMenu();
+  }, []);
+
+  // Identificar el botón PSE
+  const esPSE = (valor) =>
+    valor?.trim().toLowerCase() === "pagos seguros en línea";
+
+  // Identificar el teléfono para conservar el comportamiento tel:
+  const esTelefono = (valor) =>
+    valor?.trim().toLowerCase() === "teléfono" ||
+    valor?.trim().toLowerCase() === "telefono";
+
   return (
     <div className="topbar-clean w-full">
-      {/* Cambiamos max-w-7xl mx-auto por w-full y subimos el padding horizontal a px-6 */}
       <div className="topbar-inner w-full px-6 py-2">
+
         {/* Logos */}
         <div className="topbar-logos">
           <a
@@ -18,7 +50,7 @@ function Navbar() {
             rel="noopener noreferrer"
           >
             <img
-              src={logoCedicaf}
+              src="/src/assets/Iconos/logo-cedicaf.png"
               className="topbar-logo cedicaf-logo"
               alt="Cedicaf"
             />
@@ -30,60 +62,78 @@ function Navbar() {
             rel="noopener noreferrer"
           >
             <img
-              src={logoDiaxme}
+              src="/src/assets/Iconos/logo-dioxme.png"
               className="topbar-logo diaxme-logo"
               alt="Dioxme"
             />
           </a>
         </div>
 
-        {/* Opciones */}
+        {/* Opciones dinámicas */}
         <div className="topbar-actions">
-          {/* ... Todo el resto de tus opciones (Consultar cita, Teléfono, Resultados, PSE) queda exactamente igual ... */}
-          <a
-            href="https://appcedira.com/solicitarcita/public/consultar-cita"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="top-link"
-          >
-            <div className="icon-box">
-              <img src={consultarCitaIcon} alt="Consultar cita" />
-            </div>
-            <span className="top-link-text hide-mobile-sm">Consultar Cita</span>
-          </a>
+          {menu.map((item) => {
+            if (esPSE(item.valor)) {
+              return (
+                <a
+                  key={item.id}
+                  href={item.url || "#"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pse-button"
+                >
+                  <div className="pse-icon-zone">
+                    <img
+                      src={item.icono_url}
+                      alt={item.valor}
+                    />
+                  </div>
 
-          <a href="tel:+6063402333" className="top-link phone-link">
-            <div className="icon-box">
-              <img src={telefonoIcon} alt="Teléfono" />
-            </div>
-            <span className="top-link-text hide-mobile-md">+606 340 23 33</span>
-          </a>
+                  <span className="pse-text hide-mobile-sm">
+                    {item.valor}
+                  </span>
+                </a>
+              );
+            }
 
-          <a
-            href="https://nexxa.com.co/portal/login"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="top-link"
-          >
-            <div className="icon-box">
-              <img src={resultadosIcon} alt="Ver resultados" />
-            </div>
-            <span className="top-link-text hide-mobile-sm">Ver Resultados</span>
-          </a>
+            const telefono = esTelefono(item.valor);
 
-          <a
-            href="https://portalpagos.davivienda.com/#/comercio/11396/RADIOLOGOS"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="pse-button"
-          >
-            <div className="pse-icon-zone">
-              <img src={pseIcon} alt="PSE" />
-            </div>
-            <span className="pse-text hide-mobile-sm">
-              Pagos Seguros en Línea
-            </span>
-          </a>
+            const url = telefono
+              ? `tel:${(item.url || "").replace(/^tel:/i, "")}`
+              : item.url || "#";
+
+            return (
+              <a
+                key={item.id}
+                href={url}
+                target={
+                  !telefono && /^https?:\/\//i.test(url)
+                    ? "_blank"
+                    : undefined
+                }
+                rel={
+                  !telefono && /^https?:\/\//i.test(url)
+                    ? "noopener noreferrer"
+                    : undefined
+                }
+                className={`top-link ${telefono ? "phone-link" : ""}`}
+              >
+                <div className="icon-box">
+                  <img
+                    src={item.icono_url}
+                    alt={item.valor}
+                  />
+                </div>
+
+                <span
+                  className={`top-link-text ${
+                    telefono ? "hide-mobile-md" : "hide-mobile-sm"
+                  }`}
+                >
+                  {item.valor}
+                </span>
+              </a>
+            );
+          })}
         </div>
       </div>
     </div>

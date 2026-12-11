@@ -1,14 +1,91 @@
+
+import { useState, useEffect } from "react";
+
 import logo from "../../assets/Iconos/logo-radiologos.png";
-import icontec from "../../assets/Iconos/icontec.png";
-import iqnet from "../../assets/Iconos/iqnet.png";
-import supersalud from "../../assets/Iconos/supersalud.png";
-import telefono from "../../assets/Iconos/telefono.png";
-import email from "../../assets/Iconos/email.png";
-import ubicacion from "../../assets/Iconos/ubicacion.png";
 import google from "../../assets/Iconos/google.png";
-import instagram from "../../assets/Iconos/instagram.png";
+
+const API_URL = import.meta.env.VITE_API_URL;
+const ORGANIZACION_ID = 1;
 
 function Footer() {
+  const [contactos, setContactos] = useState([]);
+  const [certificaciones, setCertificaciones] = useState([]);
+
+  useEffect(() => {
+    const obtenerFooter = async () => {
+      try {
+        const response = await fetch(
+          `${API_URL}/footer/${ORGANIZACION_ID}`
+        );
+
+        if (!response.ok) {
+          throw new Error("Error al consultar la información del footer");
+        }
+
+        const data = await response.json();
+
+        if (data.success) {
+          setContactos(data.contactos || []);
+          setCertificaciones(data.certificaciones || []);
+        }
+      } catch (error) {
+        console.error("Error cargando el footer:", error);
+      }
+    };
+
+    obtenerFooter();
+  }, []);
+
+  // Configurar el comportamiento de cada enlace de contacto
+  const obtenerAtributosEnlace = (url) => {
+    if (!url) {
+      return {
+        href: "#",
+        target: undefined,
+        rel: undefined,
+      };
+    }
+
+    const enlace = url.trim();
+
+    // Teléfonos
+    if (enlace.startsWith("tel:")) {
+      return {
+        href: enlace,
+        target: undefined,
+        rel: undefined,
+      };
+    }
+
+    // Correos electrónicos
+    if (enlace.startsWith("mailto:")) {
+      return {
+        href: enlace,
+        target: undefined,
+        rel: undefined,
+      };
+    }
+
+    // WhatsApp y páginas externas
+    if (
+      enlace.startsWith("http://") ||
+      enlace.startsWith("https://")
+    ) {
+      return {
+        href: enlace,
+        target: "_blank",
+        rel: "noopener noreferrer",
+      };
+    }
+
+    // Enlaces internos
+    return {
+      href: enlace,
+      target: undefined,
+      rel: undefined,
+    };
+  };
+
   return (
     <footer className="footer">
 
@@ -44,83 +121,112 @@ function Footer() {
           </a>
         </div>
 
-        {/* Servicios */}
+        {/* Servicios + Certificaciones dinámicas */}
         <div className="footer-col">
           <ul>
-            <li><a href="/services">Servicios</a></li>
-            <li><a href="/about">Conócenos</a></li>
-            <li><a href="/specialists">Nuestros profesionales</a></li>
+            <li>
+              <a href="/services">Servicios</a>
+            </li>
+
+            <li>
+              <a href="/about">Conócenos</a>
+            </li>
+
+            <li>
+              <a href="/specialists">Nuestros profesionales</a>
+            </li>
           </ul>
 
           <div className="footer-logos">
-            {/*<img src={icontec} className="logo-icontec" alt="Icontec" />*/}
-            {/*<img src={iqnet} className="logo-iqnet" alt="IQNET" />*/}
-            <img src={supersalud} className="logo-supersalud" alt="Supersalud" />
+            {certificaciones.map((certificacion) => (
+              certificacion.imagen_url && (
+                <img
+                  key={certificacion.id}
+                  src={certificacion.imagen_url}
+                  className="footer-certificacion-logo"
+                  alt="Certificación"
+                />
+              )
+            ))}
           </div>
         </div>
 
         {/* Pacientes */}
         <div className="footer-col">
           <ul>
-            <li><a href="https://appcedira.com/solicitarcita/public/solicitud-examen" target="_blank" rel="noopener noreferrer">Pide tu cita</a></li>
-            <li><a href="/services#especialidad">Especialidades</a></li>
+            <li>
+              <a
+                href="https://appcedira.com/solicitarcita/public/solicitud-examen"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Pide tu cita
+              </a>
+            </li>
+
+            <li>
+              <a href="/services#especialidad">
+                Especialidades
+              </a>
+            </li>
+
             <li>
               <a href="/dataprotection">
                 Política de datos
               </a>
             </li>
+
             <li>
-              <a href="/pqrs" target="_blank" rel="noopener noreferrer">
+              <a
+                href="/pqrs"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 PQRS
               </a>
             </li>
           </ul>
         </div>
 
-        {/* Contacto */}
+        {/* Contacto dinámico desde footer_contacto */}
         <div className="footer-col">
           <h4>Contacto</h4>
 
           <ul className="contact-list">
-            <li>
-              <img src={telefono} alt="Teléfono" />
-              <a href="tel:+6063402333">+606 340 23 33</a>
-            </li>
+            {contactos.map((contacto) => {
+              const enlace = obtenerAtributosEnlace(contacto.url);
 
-            <li>
-              <img src={email} alt="Email" />
-              <a href="mailto:info@radiologos.co">info@radiologos.co</a>
-            </li>
+              return (
+                <li key={contacto.id}>
 
-            <li>
-              <img src={ubicacion} alt="Ubicación" />
-              <a
-                href="https://www.google.com/maps/place/Cedicaf+Pereira/"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Pereira, Risaralda, Colombia
-              </a>
-            </li>
+                  {contacto.icono_url && (
+                    <img
+                      src={contacto.icono_url}
+                      alt=""
+                    />
+                  )}
 
-            <li>
-              <img src={instagram} alt="Instagram" />
-              <a
-                href="https://www.instagram.com/radiologosasociados_?utm_source=qr&igsh=MXNieWczbWc3MXgxdQ=="
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                @radiologosasociados_
-              </a>
-            </li>
+                  <a
+                    href={enlace.href}
+                    target={enlace.target}
+                    rel={enlace.rel}
+                  >
+                    {contacto.valor}
+                  </a>
+
+                </li>
+              );
+            })}
           </ul>
         </div>
 
       </div>
 
-      {/* bottom */}
+      {/* Bottom */}
       <div className="footer-bottom">
-        <p>© 2026 Radiologos Asociados. Todos los derechos reservados.</p>
+        <p>
+          © 2026 Radiologos Asociados. Todos los derechos reservados.
+        </p>
       </div>
 
     </footer>
