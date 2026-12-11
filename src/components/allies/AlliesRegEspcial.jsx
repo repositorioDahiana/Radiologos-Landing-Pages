@@ -1,31 +1,59 @@
+
+import { useState, useEffect } from "react";
+
 import medicinaIcon from "../../assets/Iconos/especial.png";
 
-import Especial1 from "../../assets/images/LogoPolicia.webp";
-import Especial2 from "../../assets/images/LogoFomag.webp";
-import Especial3 from "../../assets/images/LogoBatallon.webp";
-import Especial4 from "../../assets/images/LogoEcopetrol.webp";
-import Especial5 from "../../assets/images/LogoSura.webp";
-import Especial6 from "../../assets/images/LogoSaludTotal.webp";
-import Especial7 from "../../assets/images/LogoSanitas.webp";
-import Especial8 from "../../assets/images/LogoSOS.webp";
-import Especial9 from "../../assets/images/LogoAsmet.webp";
-import Especial10 from "../../assets/images/LogoCooperativa.webp";
+const API_URL = import.meta.env.VITE_API_URL;
+const ORGANIZACION_ID = 1;
 
-
-const allies = [
-  { name: "Policía Regional N3", icon: Especial1 },
-  { name: "Fomag", icon: Especial2 },
-  { name: "ESM Batallon Cacique Calarca", icon: Especial3 },
-  { name: "Ecopetrol", icon: Especial4 },
-  { name: "Sura Eps", icon: Especial5 },
-  { name: "Salud Total", icon: Especial6 },
-  { name: "Sanitas", icon: Especial7 },
-  { name: "SOS", icon: Especial8 },
-  { name: "Asmetsalud", icon: Especial9 },
-  { name: "Coosalud", icon: Especial10 },
-];
+const normalizeCategory = (value = "") => {
+  return value
+    .toString()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+};
 
 function AlliesRegEspcial() {
+  const [allies, setAllies] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchConvenios = async () => {
+      try {
+        const response = await fetch(
+          `${API_URL}/convenios/${ORGANIZACION_ID}`
+        );
+
+        if (!response.ok) {
+          throw new Error("Error al consultar los convenios");
+        }
+
+        const result = await response.json();
+
+        if (result.success && Array.isArray(result.data)) {
+          const filteredAllies = result.data.filter(
+            (item) =>
+              normalizeCategory(item.categoria) ===
+              normalizeCategory("Régimen Especial y EPS")
+          );
+
+          setAllies(filteredAllies);
+        } else {
+          setAllies([]);
+        }
+      } catch (error) {
+        console.error("Error cargando convenios de régimen especial:", error);
+        setAllies([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchConvenios();
+  }, []);
+
   return (
     <section className="allies-prepaid" id="regimenEsp">
 
@@ -42,14 +70,14 @@ function AlliesRegEspcial() {
 
               <img
                 src={medicinaIcon}
-                alt="Medicina Prepagada"
+                alt="Régimen Especial"
               />
 
             </div>
 
             <div>
 
-              <h2 className="allies-prepaid__title"> 
+              <h2 className="allies-prepaid__title">
                 Régimen Especial y EPS
               </h2>
 
@@ -62,28 +90,48 @@ function AlliesRegEspcial() {
         {/* GRID */}
         <div className="allies-prepaid__grid">
 
-          {allies.map((item, index) => (
-            <div className="allies-prepaid__card" key={index}>
+          {loading ? (
 
-              <div className="allies-prepaid__card-icon">
+            <p>Cargando convenios...</p>
 
-                <img
-                  src={item.icon}
-                  alt={item.name}
-                />
+          ) : allies.length > 0 ? (
+
+            allies.map((item) => (
+
+              <div
+                className="allies-prepaid__card"
+                key={item.id}
+              >
+
+                <div className="allies-prepaid__card-icon">
+
+                  {item.logo_url && (
+                    <img
+                      src={item.logo_url}
+                      alt={item.nombre}
+                      loading="lazy"
+                    />
+                  )}
+
+                </div>
+
+                <h3 className="allies-prepaid__card-title">
+                  {item.nombre}
+                </h3>
+
+                <span className="allies-prepaid__status">
+                  Convenio activo
+                </span>
 
               </div>
 
-              <h3 className="allies-prepaid__card-title">
-                {item.name}
-              </h3>
+            ))
 
-              <span className="allies-prepaid__status">
-                Convenio activo
-              </span>
+          ) : (
 
-            </div>
-          ))}
+            <p>No hay convenios disponibles.</p>
+
+          )}
 
         </div>
 
