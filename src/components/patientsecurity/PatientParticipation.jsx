@@ -1,183 +1,182 @@
-import participationIcon from "../../assets/Iconos/activismo.png";
-import contributivoIcon from "../../assets/Iconos/contributivo.png";
-import subsidiadoIcon from "../../assets/Iconos/subsidios.png";
-import especialIcon from "../../assets/Iconos/especial.png";
-import segurosIcon from "../../assets/Iconos/seguridadPrivada.png";
-import jovenesIcon from "../../assets/Iconos/joven.png";
+import { useEffect, useState } from "react";
 
-function PatientParticipation() {
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+function PatientParticipation({ organizacionId = 1 }) {
+  const [sesion, setSesion] = useState(null);
+  const [politicas, setPoliticas] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!API_URL) {
+      console.warn("Falta VITE_API_URL en el archivo .env");
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    async function fetchData() {
+      setLoading(true);
+      try {
+        const [sesionRes, politicasRes] = await Promise.all([
+          fetch(
+            `${API_URL}/organizaciones/${organizacionId}/politica-sesion/3`,
+            {
+              signal: controller.signal,
+              headers: { Accept: "application/json" },
+            }
+          ),
+          fetch(
+            `${API_URL}/organizaciones/${organizacionId}/politica-participacion`,
+            {
+              signal: controller.signal,
+              headers: { Accept: "application/json" },
+            }
+          ),
+        ]);
+
+        if (!sesionRes.ok) {
+          throw new Error(`Error HTTP sesión: ${sesionRes.status}`);
+        }
+        if (!politicasRes.ok) {
+          throw new Error(`Error HTTP políticas: ${politicasRes.status}`);
+        }
+
+        const sesionJson = await sesionRes.json();
+        const politicasJson = await politicasRes.json();
+
+        const firstSesion = Array.isArray(sesionJson?.sesiones)
+          ? sesionJson.sesiones[0]
+          : null;
+        const listPoliticas = Array.isArray(politicasJson?.politicas)
+          ? politicasJson.politicas
+          : [];
+
+        setSesion(firstSesion);
+        setPoliticas(listPoliticas);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error(
+            "Error cargando sesión y políticas de participación:",
+            error
+          );
+          setSesion(null);
+          setPoliticas([]);
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchData();
+
+    return () => controller.abort();
+  }, [organizacionId]);
+
+  const getTipo = (item) =>
+    String(item.tipo ?? item.tipo_tarjeta ?? "").toLowerCase();
+
+  const tarjetaPrincipal =
+    politicas.find((item) => getTipo(item) === "tarjeta_principal") ?? null;
+
+  const tarjetasNormales = politicas.filter((item) => {
+    const tipo = getTipo(item);
+    return tipo !== "tarjeta_principal" && !tipo.includes("horizontal");
+  });
+
+  const tarjetasHorizontales = politicas.filter((item) =>
+    getTipo(item).includes("horizontal")
+  );
+
   return (
-    <section className="patient-participation">
-
+    <section
+      className={`patient-participation ${
+        loading ? "patient-participation--loading" : ""
+      }`}
+    >
       <div className="patient-participation__container">
-
         {/* HEADER */}
-        <div className="patient-participation__header">
-          <h2 className="patient-participation__title">
-            Política de Participación{" "}
-            <span className="text-gradient-blue">
-              Social
-            </span>
-          </h2>
+        {sesion ? (
+          <div className="patient-participation__header">
+            <h2 className="patient-participation__title">
+              {sesion.titulo}
+              {sesion.titulo_resaltado ? (
+                <>
+                  {" "}
+                  <span className="text-gradient-blue">
+                    {sesion.titulo_resaltado}
+                  </span>
+                </>
+              ) : null}
+            </h2>
 
-          <p className="patient-participation__description">
-            RADIÓLOGOS ASOCIADOS ofrece sus servicios a usuarios afiliados
-            al sistema General de Seguridad Social en Salud.
-          </p>
-
-        </div>
+            <p className="patient-participation__description">
+              {sesion.descripcion}
+            </p>
+          </div>
+        ) : null}
 
         {/* MAIN CARD */}
-        <div className="patient-participation__main-card">
+        {tarjetaPrincipal ? (
+          <div className="patient-participation__main-card">
+            <div className="patient-participation__main-top">
+              {tarjetaPrincipal.icono_url ? (
+                <div className="patient-participation__icon">
+                  <img
+                    src={tarjetaPrincipal.icono_url}
+                    alt={tarjetaPrincipal.titulo}
+                  />
+                </div>
+              ) : null}
 
-          <div className="patient-participation__main-top">
-
-            <div className="patient-participation__icon">
-              <img
-                src={participationIcon}
-                alt="Participación Social"
-              />
+              <div>
+                <h3>{tarjetaPrincipal.titulo}</h3>
+              </div>
             </div>
 
-            <div>
-              <h3>Participación Social e Inclusiva</h3>
+            <div className="patient-participation__content">
+              <p>{tarjetaPrincipal.descripcion}</p>
             </div>
-
           </div>
-
-          <div className="patient-participation__content">
-
-            <p>
-              RADIÓLOGOS ASOCIADOS ofrece sus servicios a usuarios afiliados
-              al sistema General de Seguridad Social en Salud del régimen
-              contributivo, subsidiado, especial y seguros privados, quienes
-              tienen como derecho velar por la mejora continua de la calidad
-              de vida, ejerciendo libremente sus funciones de participación
-              colectiva y protagónica institucional con mecanismos claros de
-              acceso a la información, para el cumplimiento de los derechos
-              en defensa del usuario.
-            </p>
-
-            <p>
-              Esta agrupación está segmentada para el servicio especializado
-              en Imagenología diagnóstica en aquellos departamentos donde se
-              prestan los mismos y se busca establecer interacción social
-              enmarcada a la diversidad de participación para el
-              fortalecimiento de capacidades y condiciones de igualdad con la
-              intervención de adolescentes y jóvenes desde los 14 años de
-              edad.
-            </p>
-
-          </div>
-
-        </div>
+        ) : null}
 
         {/* CARDS */}
-        <div className="patient-participation__grid">
+        {tarjetasNormales.length > 0 ? (
+          <div className="patient-participation__grid">
+            {tarjetasNormales.map((item) => (
+              <article className="patient-participation__card" key={item.id}>
+                {item.icono_url ? (
+                  <div className="patient-participation__card-icon">
+                    <img src={item.icono_url} alt={item.titulo} />
+                  </div>
+                ) : null}
 
-          {/* CARD 1 */}
-          <article className="patient-participation__card">
+                <h3>{item.titulo}</h3>
 
-            <div className="patient-participation__card-icon">
-              <img
-                src={contributivoIcon}
-                alt="Régimen contributivo"
-              />
-            </div>
-
-            <h3>Régimen contributivo</h3>
-
-            <p>
-              Usuarios afiliados al sistema General de Seguridad Social en
-              Salud bajo el régimen contributivo.
-            </p>
-
-          </article>
-
-          {/* CARD 2 */}
-          <article className="patient-participation__card">
-
-            <div className="patient-participation__card-icon">
-              <img
-                src={subsidiadoIcon}
-                alt="Régimen subsidiado"
-              />
-            </div>
-
-            <h3>Régimen subsidiado</h3>
-
-            <p>
-              Afiliados al régimen subsidiado con acceso completo a nuestros
-              servicios especializados.
-            </p>
-
-          </article>
-
-          {/* CARD 3 */}
-          <article className="patient-participation__card">
-
-            <div className="patient-participation__card-icon">
-              <img
-                src={especialIcon}
-                alt="Régimen especial"
-              />
-            </div>
-
-            <h3>Régimen especial</h3>
-
-            <p>
-              Usuarios del régimen especial de la Seguridad Social en Salud.
-            </p>
-
-          </article>
-
-          {/* CARD 4 */}
-          <article className="patient-participation__card">
-
-            <div className="patient-participation__card-icon">
-              <img
-                src={segurosIcon}
-                alt="Seguros privados"
-              />
-            </div>
-
-            <h3>Seguros privados</h3>
-
-            <p>
-              Pacientes con seguros privados que tienen acceso a nuestros
-              servicios de imagenología diagnóstica.
-            </p>
-
-          </article>
-
-        </div>
+                <p>{item.descripcion}</p>
+              </article>
+            ))}
+          </div>
+        ) : null}
 
         {/* FINAL CARD */}
-        <div className="patient-participation__highlight">
+        {tarjetasHorizontales.map((item) => (
+          <div className="patient-participation__highlight" key={item.id}>
+            {item.icono_url ? (
+              <div className="patient-participation__highlight-icon">
+                <img src={item.icono_url} alt={item.titulo} />
+              </div>
+            ) : null}
 
-          <div className="patient-participation__highlight-icon">
-            <img
-              src={jovenesIcon}
-              alt="Participación desde los 14 años"
-            />
+            <div className="patient-participation__highlight-content">
+              <h3>{item.titulo}</h3>
+
+              <p>{item.descripcion}</p>
+            </div>
           </div>
-
-          <div className="patient-participation__highlight-content">
-
-            <h3>Participación desde los 14 años</h3>
-
-            <p>
-              Se busca establecer interacción social para el fortalecimiento
-              de capacidades y condiciones de igualdad con la intervención
-              de adolescentes y jóvenes desde los 14 años de edad.
-            </p>
-
-          </div>
-
-        </div>
-
+        ))}
       </div>
-
     </section>
   );
 }

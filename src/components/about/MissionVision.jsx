@@ -1,12 +1,105 @@
-import misionIcon from "../../assets/Iconos/mision.png";
-import visionIcon from "../../assets/Iconos/vision.png";
+import { useEffect, useState } from "react";
 
-function MissionVision() {
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+function normalizeTipo(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+function splitParagraphs(html) {
+  if (typeof html !== "string") return [];
+
+  return html
+    .replace(/<\/p>\s*<p[^>]*>/gi, "\n") // separa cada <p> en una línea nueva
+    .replace(/<br\s*\/?>/gi, "\n")       // respeta saltos <br>
+    .replace(/<[^>]+>/g, "")             // elimina cualquier otra etiqueta HTML
+    .replace(/&nbsp;/gi, " ")            // limpia espacios HTML
+    .split(/\r?\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
+function MissionVision({ organizacionId = 1 }) {
+  const [mision, setMision] = useState(null);
+  const [vision, setVision] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!API_URL) {
+      console.warn("Falta VITE_API_URL en el archivo .env");
+      setMision(null);
+      setVision(null);
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const url = `${API_URL}/organizaciones/${organizacionId}/about-mision-valor`;
+
+    async function fetchMissionVision() {
+      setLoading(true);
+      try {
+        const res = await fetch(url, {
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        });
+
+        if (!res.ok) {
+          console.error(`Error HTTP about-mision-valor (${res.status}):`, url);
+          setMision(null);
+          setVision(null);
+          return;
+        }
+
+        const json = await res.json();
+        const contenidos = Array.isArray(json?.contenidos)
+          ? json.contenidos
+          : [];
+
+        const misionItem =
+          contenidos.find((item) => normalizeTipo(item?.tipo) === "mision") ??
+          null;
+        const visionItem =
+          contenidos.find((item) => normalizeTipo(item?.tipo) === "vision") ??
+          null;
+
+        setMision(misionItem);
+        setVision(visionItem);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Error de red en about-mision-valor:", error);
+          setMision(null);
+          setVision(null);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchMissionVision();
+
+    return () => controller.abort();
+  }, [organizacionId]);
+
+  const misionParagraphs = splitParagraphs(mision?.descripcion);
+  const visionParagraphs = splitParagraphs(vision?.descripcion);
+
+  if (!loading && !mision && !vision) {
+    return null;
+  }
+
   return (
-    <section className="mission-vision">
-
+    <section
+      className={`mission-vision ${loading ? "mission-vision--loading" : ""}`}
+      aria-busy={loading}
+    >
       <div className="mission-vision__container">
-
         {/* Título */}
         <h2 className="mission-vision__title">
           Misión y <span className="text-gradient-blue">Visión</span>
@@ -14,59 +107,65 @@ function MissionVision() {
 
         {/* Cards */}
         <div className="mission-vision__grid">
-
           {/* MISIÓN */}
-          <div className="mission-card mission-card--blue">
+          {mision ? (
+            <div className="mission-card mission-card--blue">
+              <div className="mission-card__header">
+                {mision.icono ? (
+                  <div className="mission-card__icon">
+                    <img
+                      src={mision.icono}
+                      alt="Misión"
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        e.currentTarget
+                          .closest(".mission-card__icon")
+                          ?.remove();
+                      }}
+                    />
+                  </div>
+                ) : null}
 
-            <div className="mission-card__header">
-              <div className="mission-card__icon">
-                <img src={misionIcon} alt="Misión" />
+                <h3>Misión</h3>
               </div>
 
-              <h3>Misión</h3>
+              {misionParagraphs.map((paragraph, index) => (
+                <p key={index}>{paragraph}</p>
+              ))}
             </div>
-
-            <p>
-              Prestamos servicios de salud enfocados en el diagnóstico y la consulta médica especializada, 
-              orientados a la democratización del acceso a los servicios y  a la creación de relaciones 
-              de confianza con nuestros clientes y nuestros pacientes.
-            </p>
-
-            <p>
-              Trabajamos continuamente en el beneficio de nuestras partes interesadas, buscando el desarrollo 
-              excepcional de nuestros empleados, el respeto hacia el medio ambiente, la innovación de nuestros 
-              procesos y la implementación continua de nuevas tecnología.
-            </p>
-
-          </div>
+          ) : null}
 
           {/* VISIÓN */}
-          <div className="mission-card mission-card--soft">
+          {vision ? (
+            <div className="mission-card mission-card--soft">
+              <div className="mission-card__header">
+                {vision.icono ? (
+                  <div className="mission-card__icon">
+                    <img
+                      src={vision.icono}
+                      alt="Visión"
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        e.currentTarget
+                          .closest(".mission-card__icon")
+                          ?.remove();
+                      }}
+                    />
+                  </div>
+                ) : null}
 
-            <div className="mission-card__header">
-              <div className="mission-card__icon">
-                <img src={visionIcon} alt="Visión" />
+                <h3>Visión</h3>
               </div>
 
-              <h3>Visión</h3>
+              {visionParagraphs.map((paragraph, index) => (
+                <p key={index}>{paragraph}</p>
+              ))}
             </div>
-
-            <p>
-              Ser referentes a nivel nacional para el año 2027, por nuestro modelo de gestión como una IPS innovadora 
-              y  eficiente, soportada por los principios de responsabilidad, confiabilidad y servicio al paciente. 
-            </p>
-
-            <p>
-              Contando con el mejor personal médico de la región y contribuyendo continuamente con el desarrollo 
-              de la academia y la formación de excelentes profesionales de la salud.
-            </p>
-
-          </div>
-
+          ) : null}
         </div>
-
       </div>
-
     </section>
   );
 }

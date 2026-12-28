@@ -1,79 +1,110 @@
-import duty1 from "../../assets/Iconos/deb1.png";
-import duty2 from "../../assets/Iconos/deb2.png";
-import duty3 from "../../assets/Iconos/deb3.png";
-import duty4 from "../../assets/Iconos/respeto.png";
-import duty5 from "../../assets/Iconos/deb4.png";
-import duty6 from "../../assets/Iconos/insignia.png";
-import duty7 from "../../assets/Iconos/deb5.png";
-import duty8 from "../../assets/Iconos/deb6.png";
-import duty9 from "../../assets/Iconos/deb7.png";
+import { useEffect, useState } from "react";
 
-const duties = [
-  {
-    icon: duty1,
-    text: "Propender por su autocuidado, el de su familia y el de su comunidad.",
-  },
-  {
-    icon: duty2,
-    text: "Atender oportunamente las recomendaciones en programas de promoción y prevención.",
-  },
-  {
-    icon: duty3,
-    text: "Actuar de manera solidaria ante situaciones que pongan en riesgo la vida o la salud.",
-  },
-  {
-    icon: duty4,
-    text: "Respetar al personal responsable de la prestación y administración de los servicios de salud.",
-  },
-  {
-    icon: duty5,
-    text: "Usar de forma adecuada y racional los servicios y recursos del sistema de salud.",
-  },
-  {
-    icon: duty6,
-    text: "Cumplir las normas establecidas por el sistema de salud.",
-  },
-  {
-    icon: duty7,
-    text: "Actuar de buena fe frente al sistema de salud.",
-  },
-  {
-    icon: duty8,
-    text: "Suministrar información oportuna, clara y suficiente para la atención.",
-  },
-  {
-    icon: duty9,
-    text: "Contribuir solidariamente al financiamiento del sistema según su capacidad.",
-  },
-];
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
-function PatientDuties() {
+function PatientDuties({ organizacionId = 1 }) {
+  const [sesion, setSesion] = useState(null);
+  const [deberes, setDeberes] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!API_URL) {
+      console.warn("Falta VITE_API_URL en el archivo .env");
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    async function fetchData() {
+      setLoading(true);
+      try {
+        const [sesionRes, deberesRes] = await Promise.all([
+          fetch(
+            `${API_URL}/organizaciones/${organizacionId}/derdeb-sesiones/2`,
+            {
+              signal: controller.signal,
+              headers: { Accept: "application/json" },
+            }
+          ),
+          fetch(`${API_URL}/organizaciones/${organizacionId}/deberes`, {
+            signal: controller.signal,
+            headers: { Accept: "application/json" },
+          }),
+        ]);
+
+        if (!sesionRes.ok) {
+          throw new Error(`Error HTTP sesión: ${sesionRes.status}`);
+        }
+        if (!deberesRes.ok) {
+          throw new Error(`Error HTTP deberes: ${deberesRes.status}`);
+        }
+
+        const sesionJson = await sesionRes.json();
+        const deberesJson = await deberesRes.json();
+
+        const firstSesion = Array.isArray(sesionJson?.data)
+          ? sesionJson.data[0]
+          : null;
+        const listDeberes = Array.isArray(deberesJson?.data)
+          ? deberesJson.data
+          : [];
+
+        setSesion(firstSesion);
+        setDeberes(listDeberes);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Error cargando sesión y deberes:", error);
+          setSesion(null);
+          setDeberes([]);
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchData();
+
+    return () => controller.abort();
+  }, [organizacionId]);
+
   return (
-    <section className="patient-duties" id="deberes">
+    <section
+      className={`patient-duties ${loading ? "patient-duties--loading" : ""}`}
+      id="deberes"
+    >
       <div className="patient-duties__container">
-        <h2 className="patient-duties__title">
-          Deberes de los <span className="text-gradient-blue">Pacientes</span>
-        </h2>
+        {sesion ? (
+          <>
+            <h2 className="patient-duties__title">
+              {sesion.titulo}
+              {sesion.titulo_resaltado ? (
+                <>
+                  {" "}
+                  <span className="text-gradient-blue">
+                    {sesion.titulo_resaltado}
+                  </span>
+                </>
+              ) : null}
+            </h2>
 
-        <p className="patient-duties__description">
-          De acuerdo con la normativa vigente en Colombia, estos son los deberes
-          que debes cumplir como usuario del sistema de salud.
-        </p>
+            <p className="patient-duties__description">{sesion.descripcion}</p>
+          </>
+        ) : null}
 
         <div className="patient-duties__grid">
-          {duties.map((item, index) => (
-            <div key={index} className="patient-duties__item">
-              <div className="patient-duties__icon">
-                <img src={item.icon} alt="Deber" />
-              </div>
+          {deberes.map((item) => (
+            <div key={item.id} className="patient-duties__item">
+              {item.icono_url ? (
+                <div className="patient-duties__icon">
+                  <img src={item.icono_url} alt="Deber" />
+                </div>
+              ) : null}
 
-              <p className="patient-duties__text">
-                {item.text}
-              </p>
+              <p className="patient-duties__text">{item.descripcion}</p>
             </div>
           ))}
         </div>
-
       </div>
     </section>
   );

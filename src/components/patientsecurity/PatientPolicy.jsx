@@ -1,238 +1,159 @@
-import securityMainIcon from "../../assets/Iconos/compromis.png";
-import usuarioIcon from "../../assets/Iconos/paciente.png";
-import qualityIcon from "../../assets/Iconos/der9.png";
-import cultureIcon from "../../assets/Iconos/cultura.png";
-import reportIcon from "../../assets/Iconos/advertencia.png";
-import analysisIcon from "../../assets/Iconos/analisis.png";
-import familyIcon from "../../assets/Iconos/der5.png";
+import { useEffect, useState } from "react";
 
-function PatientPolicy() {
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+function PatientPolicy({ organizacionId = 1 }) {
+  const [sesion, setSesion] = useState(null);
+  const [politicas, setPoliticas] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!API_URL) {
+      console.warn("Falta VITE_API_URL en el archivo .env");
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    async function fetchData() {
+      setLoading(true);
+      try {
+        const [sesionRes, politicasRes] = await Promise.all([
+          fetch(
+            `${API_URL}/organizaciones/${organizacionId}/politica-sesion/2`,
+            {
+              signal: controller.signal,
+              headers: { Accept: "application/json" },
+            }
+          ),
+          fetch(
+            `${API_URL}/organizaciones/${organizacionId}/politica-seguridad`,
+            {
+              signal: controller.signal,
+              headers: { Accept: "application/json" },
+            }
+          ),
+        ]);
+
+        if (!sesionRes.ok) {
+          throw new Error(`Error HTTP sesión: ${sesionRes.status}`);
+        }
+        if (!politicasRes.ok) {
+          throw new Error(`Error HTTP políticas: ${politicasRes.status}`);
+        }
+
+        const sesionJson = await sesionRes.json();
+        const politicasJson = await politicasRes.json();
+
+        const firstSesion = Array.isArray(sesionJson?.sesiones)
+          ? sesionJson.sesiones[0]
+          : null;
+        const listPoliticas = Array.isArray(politicasJson?.politicas)
+          ? politicasJson.politicas
+          : [];
+
+        setSesion(firstSesion);
+        setPoliticas(listPoliticas);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error(
+            "Error cargando sesión y políticas de seguridad:",
+            error
+          );
+          setSesion(null);
+          setPoliticas([]);
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchData();
+
+    return () => controller.abort();
+  }, [organizacionId]);
+
+  const getTipo = (item) =>
+    String(item.tipo ?? item.tipo_tarjeta ?? "").toLowerCase();
+
+  const tarjetaPrincipal =
+    politicas.find((item) => getTipo(item) === "tarjeta_principal") ?? null;
+
+  const tarjetasNormales = politicas.filter(
+    (item) => getTipo(item) !== "tarjeta_principal"
+  );
+
   return (
-    <section className="patient-policy">
-
+    <section
+      className={`patient-policy ${loading ? "patient-policy--loading" : ""}`}
+      id="cultura-seguridad"
+    >
       <div className="patient-policy__container">
-
         {/* HEADER */}
-        <div className="patient-policy__header">
-          <h2 className="patient-policy__title">
-            Política de Seguridad del{" "}
-            <span className="text-gradient-blue">
-              Paciente
-            </span>
-          </h2>
+        {sesion ? (
+          <div className="patient-policy__header">
+            <h2 className="patient-policy__title">
+              {sesion.titulo}
+              {sesion.titulo_resaltado ? (
+                <>
+                  {" "}
+                  <span className="text-gradient-blue">
+                    {sesion.titulo_resaltado}
+                  </span>
+                </>
+              ) : null}
+            </h2>
 
-          <p className="patient-policy__description">
-            La organización se compromete con la Seguridad del Paciente como
-            estrategia fundamental para un entorno seguro.
-          </p>
-
-        </div>
+            <p className="patient-policy__description">{sesion.descripcion}</p>
+          </div>
+        ) : null}
 
         {/* MAIN CARD */}
-        <div className="patient-policy__main-card">
+        {tarjetaPrincipal ? (
+          <div className="patient-policy__main-card">
+            <div className="patient-policy__main-top">
+              {tarjetaPrincipal.icono_url ? (
+                <div className="patient-policy__icon">
+                  <img
+                    src={tarjetaPrincipal.icono_url}
+                    alt={tarjetaPrincipal.titulo}
+                  />
+                </div>
+              ) : null}
 
-          <div className="patient-policy__main-top">
-
-            <div className="patient-policy__icon">
-              <img
-                src={securityMainIcon}
-                alt="Compromiso Institucional"
-              />
+              <div>
+                <h3>{tarjetaPrincipal.titulo}</h3>
+              </div>
             </div>
 
-            <div>
-              <h3>Compromiso Institucional</h3>
+            <div className="patient-policy__main-content">
+              <p>{tarjetaPrincipal.descripcion}</p>
             </div>
-
           </div>
-
-          <div className="patient-policy__main-content">
-
-            <p>
-                La organización, se compromete con la Seguridad del Paciente como estrategia fundamental para
-                un entorno seguro, trabajando por un enfoque de atención centralizado en el usuario, mediante la
-                integración con el Sistema Obligatorio de Garantía de la Calidad en Salud; brindando una cultura de
-                seguridad justa, educada y no punitiva, y enfatizada en la atención humanizada. Sin tolerar el no
-                reporte de los eventos adversos y/o al incumplimiento de la normatividad que regula el sector.
-
-                Conforme a ello, se ejecutará el Programa de Seguridad del Paciente, mediante la promoción a la
-                cultura del reporte, análisis, seguimiento y prevención de eventos adversos, construyendo la
-                interrelación entre los profesionales de la salud, los pacientes y su familia; la cual permita la
-                participación activa en las acciones de mejora.
-
-                La Seguridad del Paciente es un ambiente sistémico y multicausal, por lo cual, se involucran los
-                diferentes procesos de la organización para su cumplimiento; por lo que la empresa, consciente de
-                la importancia de la presente política, se direcciona hacia la promoción de la atención segura y
-                mejoramiento continuo, al capacitar a su personal e incentivando la humanización en la atención de
-                servicios de salud, implementando las recomendaciones que para tal fin dicte la alta dirección,
-                aplicando metodologías soportadas en la evidencia científica, en aras de prestar un servicio confiable
-                de alta calidad.
-            </p>
-
-          </div>
-
-        </div>
+        ) : null}
 
         {/* GRID */}
-        <div className="patient-policy__grid">
+        {tarjetasNormales.length > 0 ? (
+          <div className="patient-policy__grid">
+            {tarjetasNormales.map((item) => (
+              <article className="patient-policy__card" key={item.id}>
+                <div className="patient-policy__card-top">
+                  {item.icono_url ? (
+                    <div className="patient-policy__card-icon">
+                      <img src={item.icono_url} alt={item.titulo} />
+                    </div>
+                  ) : null}
 
-          {/* CARD 1 */}
-          <article className="patient-policy__card">
+                  <h3>{item.titulo}</h3>
+                </div>
 
-            <div className="patient-policy__card-top">
-
-              <div className="patient-policy__card-icon">
-                <img
-                  src={usuarioIcon}
-                  alt="Atención centralizada en el usuario"
-                />
-              </div>
-
-              <h3>
-                Atención centralizada en el usuario
-              </h3>
-
-            </div>
-
-            <p>
-              Trabajamos por un enfoque de atención centralizado en el usuario,
-              poniendo al paciente en el centro de todas nuestras decisiones y
-              procesos de atención.
-            </p>
-
-          </article>
-
-          {/* CARD 2 */}
-          <article className="patient-policy__card">
-
-            <div className="patient-policy__card-top">
-
-              <div className="patient-policy__card-icon">
-                <img
-                  src={qualityIcon}
-                  alt="Sistema Obligatorio de Garantía de Calidad"
-                />
-              </div>
-
-              <h3>
-                Sistema Obligatorio de Garantía de Calidad
-              </h3>
-
-            </div>
-
-            <p>
-              Integración con el Sistema Obligatorio de Garantía de la Calidad
-              en Salud (SOGCS), asegurando que todos nuestros procesos cumplen
-              con los estándares nacionales.
-            </p>
-
-          </article>
-
-          {/* CARD 3 */}
-          <article className="patient-policy__card">
-
-            <div className="patient-policy__card-top">
-
-              <div className="patient-policy__card-icon">
-                <img
-                  src={cultureIcon}
-                  alt="Cultura de seguridad justa"
-                />
-              </div>
-
-              <h3>
-                Cultura de seguridad justa
-              </h3>
-
-            </div>
-
-            <p>
-              Brindamos una cultura de seguridad justa, educada y no
-              punitiva, y enfatizada en la atención humanizada.
-            </p>
-
-          </article>
-
-          {/* CARD 4 */}
-          <article className="patient-policy__card">
-
-            <div className="patient-policy__card-top">
-
-              <div className="patient-policy__card-icon">
-                <img
-                  src={reportIcon}
-                  alt="Reporte de eventos adversos"
-                />
-              </div>
-
-              <h3>
-                Reporte de eventos adversos
-              </h3>
-
-            </div>
-
-            <p>
-              Sin tolerar el no reporte de los eventos adversos y/o al
-              incumplimiento de la normatividad que regula el sector.
-            </p>
-
-          </article>
-
-          {/* CARD 5 */}
-          <article className="patient-policy__card">
-
-            <div className="patient-policy__card-top">
-
-              <div className="patient-policy__card-icon">
-                <img
-                  src={analysisIcon}
-                  alt="Análisis y prevención"
-                />
-              </div>
-
-              <h3>
-                Análisis y prevención
-              </h3>
-
-            </div>
-
-            <p>
-              Mediante la promoción a la cultura del reporte, análisis,
-              seguimiento y prevención de eventos adversos.
-            </p>
-
-          </article>
-
-          {/* CARD 6 */}
-          <article className="patient-policy__card">
-
-            <div className="patient-policy__card-top">
-
-              <div className="patient-policy__card-icon">
-                <img
-                  src={familyIcon}
-                  alt="Interrelación con pacientes y familia"
-                />
-              </div>
-
-              <h3>
-                Interrelación con pacientes y familia
-              </h3>
-
-            </div>
-
-            <p>
-              Construyendo la interrelación entre los profesionales de la
-              salud, los pacientes y su familia para permitir la participación
-              activa en las acciones de mejora.
-            </p>
-
-          </article>
-
-        </div>
-
+                <p>{item.descripcion}</p>
+              </article>
+            ))}
+          </div>
+        ) : null}
       </div>
-
     </section>
   );
 }

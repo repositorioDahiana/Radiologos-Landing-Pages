@@ -1,120 +1,188 @@
-import bienestarIcon from "../../assets/Iconos/bienestar.png";
-import formacionIcon from "../../assets/Iconos/formacion.png";
-import tecnologiaIcon from "../../assets/Iconos/paciente1.png";
-import estabilidadIcon from "../../assets/Iconos/estabilidad.png";
-import equipoIcon from "../../assets/Iconos/equipo.png";
-import crecimientoIcon from "../../assets/Iconos/crecimiento.png";
+import { useEffect, useState } from "react";
 
-function CareersBenefits() {
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const BACKEND_ORIGIN = API_URL.replace(/\/api\/?$/, "");
+
+function cleanPlainText(value) {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/<\/p>\s*<p[^>]*>/gi, " ")
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .trim();
+}
+
+function resolveIconUrl(icono) {
+  if (!icono || typeof icono !== "string") return "";
+  const raw = icono.trim();
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw)) return raw;
+
+  const normalized = raw.replace(/^\/+/, "");
+  if (normalized.startsWith("storage/") || normalized.startsWith("contenido/")) {
+    return BACKEND_ORIGIN ? `${BACKEND_ORIGIN}/${normalized}` : `/${normalized}`;
+  }
+
+  return BACKEND_ORIGIN
+    ? `${BACKEND_ORIGIN}/storage/${normalized}`
+    : `/storage/${normalized}`;
+}
+
+function CareersBenefits({ organizacionId = 1, sesion = 1 }) {
+  const [headerData, setHeaderData] = useState(null);
+  const [benefits, setBenefits] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [failedIcons, setFailedIcons] = useState({});
+
+  useEffect(() => {
+    if (!API_URL) {
+      console.warn("Falta VITE_API_URL en el archivo .env");
+      setHeaderData(null);
+      setBenefits([]);
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const sesionUrl = `${API_URL}/organizaciones/${organizacionId}/trabajo-sesion/${sesion}`;
+    const beneficiosUrl = `${API_URL}/organizaciones/${organizacionId}/trabajo-beneficios`;
+
+    async function fetchBenefitsData() {
+      setLoading(true);
+      setFailedIcons({});
+
+      try {
+        const res = await fetch(sesionUrl, {
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        });
+
+        if (res.ok) {
+          const json = await res.json();
+          setHeaderData(json?.trabajo ?? null);
+        } else if (res.status !== 404) {
+          console.error(`Error HTTP trabajo-sesion (${res.status}):`, sesionUrl);
+          setHeaderData(null);
+        } else {
+          setHeaderData(null);
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Error de red en trabajo-sesion:", error);
+          setHeaderData(null);
+        }
+      }
+
+      try {
+        const res = await fetch(beneficiosUrl, {
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        });
+
+        if (res.ok) {
+          const json = await res.json();
+          const list = Array.isArray(json?.beneficios) ? json.beneficios : [];
+          setBenefits(list);
+        } else {
+          console.error(
+            `Error HTTP trabajo-beneficios (${res.status}):`,
+            beneficiosUrl
+          );
+          setBenefits([]);
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Error de red en trabajo-beneficios:", error);
+          setBenefits([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchBenefitsData();
+
+    return () => controller.abort();
+  }, [organizacionId, sesion]);
+
+  const titulo = cleanPlainText(headerData?.titulo);
+  const tituloResaltado = cleanPlainText(headerData?.titulo_resaltado);
+  const descripcion = cleanPlainText(headerData?.descripcion);
+
+  if (!loading && !headerData && benefits.length === 0) {
+    return null;
+  }
+
   return (
-    <section className="careers-benefits">
-
+    <section
+      className={`careers-benefits ${loading ? "careers-benefits--loading" : ""}`}
+      aria-busy={loading}
+    >
       <div className="careers-benefits__container">
-
         {/* HEADER */}
-        <span className="careers-benefits__badge">
-          ¿Por qué elegirnos?
-        </span>
+        <span className="careers-benefits__badge">¿Por qué elegirnos?</span>
 
-        <h2 className="careers-benefits__title">
-          Beneficios de <span className="text-gradient-blue">trabajar con nosotros</span>
-        </h2>
+        {(titulo || tituloResaltado) && (
+          <h2 className="careers-benefits__title">
+            {titulo}
+            {tituloResaltado ? (
+              <>
+                {" "}
+                <span className="text-gradient-blue">{tituloResaltado}</span>
+              </>
+            ) : null}
+          </h2>
+        )}
 
-        <p className="careers-benefits__description">
-          Más que un empleo, te ofrecemos un proyecto de vida en una organización
-          comprometida con el bienestar de sus colaboradores.
-        </p>
+        {descripcion ? (
+          <p className="careers-benefits__description">{descripcion}</p>
+        ) : null}
 
         {/* GRID */}
-        <div className="careers-benefits__grid">
+        {benefits.length > 0 ? (
+          <div className="careers-benefits__grid">
+            {benefits.map((item, index) => {
+              const key = item?.id ?? index;
+              const cardTitle = cleanPlainText(item?.titulo);
+              const cardDesc = cleanPlainText(item?.descripcion);
+              const iconUrl = resolveIconUrl(item?.icono);
+              const showIcon = Boolean(iconUrl) && !failedIcons[key];
+              const isBlue = index % 2 === 0;
 
-          {/* 1 */}
-          <div className="benefit-card benefit-card--blue">
-            <div className="benefit-card__header">
-              <div className="benefit-card__icon">
-                <img src={bienestarIcon} alt="Bienestar" />
-              </div>
-              <h3>Bienestar Laboral</h3>
-            </div>
-            <p>
-              Contamos con un programa alineado con las necesidades de nuestro(a)s colaboradore(a)s, alianzas comerciales, 
-              reconocimientos, convenios de salud, descuentos en procedimientos, horarios flexibles, entre otros
-            </p>
+              return (
+                <div
+                  className={`benefit-card ${isBlue ? "benefit-card--blue" : ""}`}
+                  key={key}
+                >
+                  <div className="benefit-card__header">
+                    {showIcon ? (
+                      <div className="benefit-card__icon">
+                        <img
+                          src={iconUrl}
+                          alt={cardTitle || "Beneficio laboral"}
+                          loading="lazy"
+                          decoding="async"
+                          onError={() =>
+                            setFailedIcons((prev) => ({
+                              ...prev,
+                              [key]: true,
+                            }))
+                          }
+                        />
+                      </div>
+                    ) : null}
+                    {cardTitle ? <h3>{cardTitle}</h3> : null}
+                  </div>
+                  {cardDesc ? <p>{cardDesc}</p> : null}
+                </div>
+              );
+            })}
           </div>
-
-          {/* 2 */}
-          <div className="benefit-card">
-            <div className="benefit-card__header">
-              <div className="benefit-card__icon">
-                <img src={formacionIcon} alt="Formación" />
-              </div>
-              <h3>Formación</h3>
-            </div>
-            <p>
-              Contamos con un plan de formación basado en el desarrollo de competencias técnicas y del ser. 
-              Capacitaciones que contribuyen a mejorar tu perfil profesional
-            </p>
-          </div>
-
-          {/* 3 */}
-          <div className="benefit-card benefit-card--blue">
-            <div className="benefit-card__header">
-              <div className="benefit-card__icon">
-                <img src={tecnologiaIcon} alt="Tecnología" />
-              </div>
-              <h3>Tecnología de Punta</h3>
-            </div>
-            <p>
-              Trabaja con equipos de última generación en imágenes diagnósticas,
-              resonancia y cardiología.
-            </p>
-          </div>
-
-          {/* 4 */}
-          <div className="benefit-card">
-            <div className="benefit-card__header">
-              <div className="benefit-card__icon">
-                <img src={estabilidadIcon} alt="Estabilidad" />
-              </div>
-              <h3>Estabilidad Laboral</h3>
-            </div>
-            <p>
-              Brindamos una contratación directa con la compañía con todas las garantías de ley, con un ambiente 
-              óptimo para trabajar evaluados por nuestro(a)s colaboradore(a)s en un 90% de satisfacción
-            </p>
-          </div>
-
-          {/* 5 */}
-          <div className="benefit-card benefit-card--blue">
-            <div className="benefit-card__header">
-              <div className="benefit-card__icon">
-                <img src={equipoIcon} alt="Equipo" />
-              </div>
-              <h3>Equipo Humano</h3>
-            </div>
-            <p>
-              Contamos con un equipo de profesionales altamente calificado, comprometido y empático
-            </p>
-          </div>
-
-          {/* 6 */}
-          <div className="benefit-card">
-            <div className="benefit-card__header">
-              <div className="benefit-card__icon">
-                <img src={crecimientoIcon} alt="Crecimiento" />
-              </div>
-              <h3>Crecimiento Profesional</h3>
-            </div>
-            <p>
-              Planes de carrera y oportunidades de ascenso 
-              dentro de las compañias Radiólogos Asociados, Cedicaf y Diaxme
-            </p>
-          </div>
-
-        </div>
-
+        ) : null}
       </div>
-
     </section>
   );
 }

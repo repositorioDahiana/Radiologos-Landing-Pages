@@ -1,15 +1,96 @@
-import eficienciaIcon from "../../assets/Iconos/eficiencia.png";
-import servicioIcon from "../../assets/Iconos/servicio.png";
-import igualdadIcon from "../../assets/Iconos/inclusion.png";
-import compromisoIcon from "../../assets/Iconos/compromiso.png";
-import equipoIcon from "../../assets/Iconos/trabajoequipo.png";
+import { useEffect, useState } from "react";
 
-function PrinciplesSection() {
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const BACKEND_ORIGIN = API_URL.replace(/\/api\/?$/, "");
+
+function cleanPlainText(value) {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/<\/p>\s*<p[^>]*>/gi, " ")
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .trim();
+}
+
+function resolveIconUrl(icono) {
+  if (!icono || typeof icono !== "string") return "";
+  const raw = icono.trim();
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw)) return raw;
+
+  const normalized = raw.replace(/^\/+/, "");
+  if (normalized.startsWith("storage/") || normalized.startsWith("contenido/")) {
+    return BACKEND_ORIGIN ? `${BACKEND_ORIGIN}/${normalized}` : `/${normalized}`;
+  }
+
+  return BACKEND_ORIGIN
+    ? `${BACKEND_ORIGIN}/storage/${normalized}`
+    : `/storage/${normalized}`;
+}
+
+function PrinciplesSection({ organizacionId = 1 }) {
+  const [principles, setPrinciples] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [failedIcons, setFailedIcons] = useState({});
+
+  useEffect(() => {
+    if (!API_URL) {
+      console.warn("Falta VITE_API_URL en el archivo .env");
+      setPrinciples([]);
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const url = `${API_URL}/empresa-principios/${organizacionId}`;
+
+    async function fetchPrinciples() {
+      setLoading(true);
+      setFailedIcons({});
+
+      try {
+        const res = await fetch(url, {
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        });
+
+        if (!res.ok) {
+          console.error(`Error HTTP empresa-principios (${res.status}):`, url);
+          setPrinciples([]);
+          return;
+        }
+
+        const json = await res.json();
+        const list = Array.isArray(json?.datos) ? json.datos : [];
+        setPrinciples(list);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Error de red en empresa-principios:", error);
+          setPrinciples([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchPrinciples();
+
+    return () => controller.abort();
+  }, [organizacionId]);
+
+  if (!loading && principles.length === 0) {
+    return null;
+  }
+
   return (
-    <section className="principles">
-
+    <section
+      className={`principles ${loading ? "principles--loading" : ""}`}
+      aria-busy={loading}
+    >
       <div className="principles__container">
-
         {/* HEADER */}
         <h2 className="principles__title">
           Principios <span className="text-gradient-blue">Corporativos</span>
@@ -18,68 +99,38 @@ function PrinciplesSection() {
         <div className="section-line-blue principles__line"></div>
 
         {/* GRID */}
-        <div className="principles__grid">
+        {principles.length > 0 ? (
+          <div className="principles__grid">
+            {principles.map((item, index) => {
+              const key = item?.id ?? index;
+              const titulo = cleanPlainText(item?.titulo);
+              const descripcion = cleanPlainText(item?.descripcion);
+              const iconUrl = resolveIconUrl(item?.icono);
+              const showIcon = Boolean(iconUrl) && !failedIcons[key];
 
-          {/* CARD */}
-        
-          <div className="principle-card">
-            <div className="principle-card__icon">
-              <img src={servicioIcon} alt="Servicio" />
-            </div>
-            <h3>Actitud de Servicio</h3>
-            <p>
-              Contamos con una actitud asertiva para brindar soluciones,
-              reconociendo la importancia de nuestros clientes internos y externos.
-            </p>
+              return (
+                <div className="principle-card" key={key}>
+                  {showIcon ? (
+                    <div className="principle-card__icon">
+                      <img
+                        src={iconUrl}
+                        alt={titulo || "Principio corporativo"}
+                        loading="lazy"
+                        decoding="async"
+                        onError={() =>
+                          setFailedIcons((prev) => ({ ...prev, [key]: true }))
+                        }
+                      />
+                    </div>
+                  ) : null}
+
+                  {titulo ? <h3>{titulo}</h3> : null}
+                  {descripcion ? <p>{descripcion}</p> : null}
+                </div>
+              );
+            })}
           </div>
-
-          <div className="principle-card">
-            <div className="principle-card__icon">
-              <img src={igualdadIcon} alt="Igualdad" className="icon-lg" />
-            </div>
-            <h3>Igualdad e inclusión</h3>
-            <p>
-              Trabajamos con todas las personas de la compañía, aceptamos las
-              diferencias y valoramos la autenticidad de cada individuo.
-            </p>
-          </div>
-
-          <div className="principle-card">
-            <div className="principle-card__icon">
-              <img src={compromisoIcon} alt="Compromiso" />
-            </div>
-            <h3>Compromiso y responsabilidad</h3>
-            <p>
-              Estamos comprometidos con la compañía y entendemos el impacto de
-              nuestras acciones en el logro de resultados y crecimiento continuo.
-            </p>
-          </div>
-
-          <div className="principle-card">
-            <div className="principle-card__icon">
-              <img src={equipoIcon} alt="Equipo" />
-            </div>
-            <h3>Trabajo en equipo</h3>
-            <p>
-              Somos parte de un todo, por eso el apoyo entre compañeros es clave
-              para alcanzar nuestros objetivos comunes.
-            </p>
-          </div>
-
-          <div className="principle-card">
-            <div className="principle-card__icon">
-              <img src={eficienciaIcon} alt="Eficiencia" />
-            </div>
-            <h3>Eficiencia y confiabilidad</h3>
-            <p>
-              Aprovechamos nuestros recursos de la mejor manera para obtener
-              resultados de calidad, optimizamos procesos y garantizamos la
-              seguridad de las personas.
-            </p>
-          </div>
-
-        </div>
-
+        ) : null}
       </div>
     </section>
   );

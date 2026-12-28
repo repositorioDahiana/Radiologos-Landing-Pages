@@ -1,127 +1,144 @@
-import capIcon from "../../assets/Iconos/formacion.png";
-import cultureIcon from "../../assets/Iconos/deb3.png";
-import safeIcon from "../../assets/Iconos/seguro.png";
+import { useEffect, useState } from "react";
 
-function PatientHumanization() {
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+function PatientHumanization({ organizacionId = 1 }) {
+  const [sesion, setSesion] = useState(null);
+  const [politicas, setPoliticas] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!API_URL) {
+      console.warn("Falta VITE_API_URL en el archivo .env");
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    async function fetchData() {
+      setLoading(true);
+      try {
+        const [sesionRes, politicasRes] = await Promise.all([
+          fetch(
+            `${API_URL}/organizaciones/${organizacionId}/politica-sesion/1`,
+            {
+              signal: controller.signal,
+              headers: { Accept: "application/json" },
+            }
+          ),
+          fetch(
+            `${API_URL}/organizaciones/${organizacionId}/politica-humanizacion`,
+            {
+              signal: controller.signal,
+              headers: { Accept: "application/json" },
+            }
+          ),
+        ]);
+
+        if (!sesionRes.ok) {
+          throw new Error(`Error HTTP sesión: ${sesionRes.status}`);
+        }
+        if (!politicasRes.ok) {
+          throw new Error(`Error HTTP políticas: ${politicasRes.status}`);
+        }
+
+        const sesionJson = await sesionRes.json();
+        const politicasJson = await politicasRes.json();
+
+        const firstSesion = Array.isArray(sesionJson?.sesiones)
+          ? sesionJson.sesiones[0]
+          : null;
+        const listPoliticas = Array.isArray(politicasJson?.politicas)
+          ? politicasJson.politicas
+          : [];
+
+        setSesion(firstSesion);
+        setPoliticas(listPoliticas);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error(
+            "Error cargando sesión y políticas de humanización:",
+            error
+          );
+          setSesion(null);
+          setPoliticas([]);
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchData();
+
+    return () => controller.abort();
+  }, [organizacionId]);
+
+  const isHorizontal = (item) =>
+    String(item.tipo ?? item.tipo_tarjeta ?? "")
+      .toLowerCase()
+      .includes("horizontal");
+
+  const tarjetasNormales = politicas.filter((item) => !isHorizontal(item));
+  const tarjetasHorizontales = politicas.filter((item) => isHorizontal(item));
+
   return (
     <section
-      className="patient-humanization"
+      className={`patient-humanization ${
+        loading ? "patient-humanization--loading" : ""
+      }`}
       id="humanizacion-servicio"
     >
       <div className="patient-humanization__container">
-
         {/* HEADER */}
-        <div className="patient-humanization__header">
+        {sesion ? (
+          <div className="patient-humanization__header">
+            <h2 className="patient-humanization__title">
+              {sesion.titulo}
+              {sesion.titulo_resaltado ? (
+                <>
+                  {" "}
+                  <span className="text-gradient-blue">
+                    {sesion.titulo_resaltado}
+                  </span>
+                </>
+              ) : null}
+            </h2>
 
-          <h2 className="patient-humanization__title">
-            Política de Humanización {" "}
-            <span className="text-gradient-blue">del Servicio</span>
-          </h2>
-
-          <p className="patient-humanization__description">
-            La organización se compromete a brindar una atención íntegra,
-            promoviendo la sensibilización del servicio, valores y principios
-            éticos, con calidez y sentido humano, enfocado en la calidad,
-            mediante el buen trato, cordialidad y la atención personalizada de
-            fácil acceso para todos los pacientes.
-          </p>
-
-        </div>
+            <p className="patient-humanization__description">
+              {sesion.descripcion}
+            </p>
+          </div>
+        ) : null}
 
         {/* CARDS */}
-        <div className="patient-humanization__grid">
+        {tarjetasNormales.length > 0 ? (
+          <div className="patient-humanization__grid">
+            {tarjetasNormales.map((item) => (
+              <article className="patient-humanization__card" key={item.id}>
+                <div className="patient-humanization__top">
+                  {item.icono_url ? (
+                    <div className="patient-humanization__icon">
+                      <img src={item.icono_url} alt={item.titulo} />
+                    </div>
+                  ) : null}
 
-          {/* CARD 1 */}
-          <article className="patient-humanization__card">
+                  <h3>{item.titulo}</h3>
+                </div>
 
-            <div className="patient-humanization__top">
+                <p>{item.descripcion}</p>
+              </article>
+            ))}
+          </div>
+        ) : null}
 
-              <div className="patient-humanization__icon">
-                <img
-                  src={capIcon}
-                  alt="Capacitación permanente"
-                />
-              </div>
-
-              <h3>Capacitación permanente</h3>
-
-            </div>
-
-            <p>
-              Fortalecer a través de los procedimientos de inducción,
-              reinducción y capacitación de las competencias de los
-              colaboradores orientadas a maximizar la atención basada en los
-              derechos y deberes de los usuarios y humanizando todos los
-              servicios prestados en la institución.
-            </p>
-
-          </article>
-
-          {/* CARD 2 */}
-          <article className="patient-humanization__card">
-
-            <div className="patient-humanization__top">
-
-              <div className="patient-humanization__icon">
-                <img
-                  src={cultureIcon}
-                  alt="Cultura de humanización"
-                />
-              </div>
-
-              <h3>Cultura de humanización</h3>
-
-            </div>
-
-            <p>
-              Promover la cultura de humanización en los servicios, la práctica
-                de valores y principios humanísticos comprometiendo toda la
-                organización; colaboradores que interactúen de manera directa o
-                indirecta con el paciente.
-            </p>
-
-          </article>
-
-          {/* CARD 3 */}
-          <article className="patient-humanization__card">
-
-            <div className="patient-humanization__top">
-
-              <div className="patient-humanization__icon">
-                <img
-                  src={safeIcon}
-                  alt="Ambiente confortable y seguro"
-                />
-              </div>
-
-              <h3>Ambiente confortable y seguro</h3>
-
-            </div>
-
-            <p>
-              Fomentar un ambiente físico confortable y seguro que garantice
-                la calidad del servicio y la satisfacción del usuario,
-                asegurando espacios limpios, modernos y adaptados a las
-                necesidades de cada paciente.
-            </p>
-
-          </article>
-        </div>
-
-        {/* COMMITMENT */}
-        <div className="patient-humanization__commitment">
-
-          <h3>Nuestro Compromiso</h3>
-
-          <p>
-            Conforme a ello, implementamos las estrategias anteriores para
-            garantizar que cada paciente reciba una atención centrada en sus
-            necesidades, respetando su dignidad, valores y preferencias en todo
-            momento.
-          </p>
-
-        </div>
-
+        {/* COMMITMENT (TARJETAS HORIZONTALES) */}
+        {tarjetasHorizontales.map((item) => (
+          <div className="patient-humanization__commitment" key={item.id}>
+            <h3>{item.titulo}</h3>
+            <p>{item.descripcion}</p>
+          </div>
+        ))}
       </div>
     </section>
   );

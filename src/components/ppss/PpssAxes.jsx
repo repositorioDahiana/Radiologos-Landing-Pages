@@ -1,131 +1,215 @@
-import capacitacionIcon from "../../assets/Iconos/formacion.png";
-import controlIcon from "../../assets/Iconos/control.png";
-import estrategiaIcon from "../../assets/Iconos/educacion.png";
-import participacionIcon from "../../assets/Iconos/participacion.png";
-import promocionIcon from "../../assets/Iconos/rendicionCuentas.png";
+import { useEffect, useState } from "react";
 
-const axes = [
-  {
-    title: "Capacitación y Formación",
-    icon: capacitacionIcon,
-    activities: 4,
-    items: [
-      "Ejecutar el plan de capacitación al personal del sector sobre actividades orientadas a la socialización y discusión de la política pública.",
-      "Ejecutar plan de capacitación módulo salud pública.",
-      "Ejecutar programa para la formación de formadores usuarios de asociación en temas de salud pública.",
-      "Ejecutar actividad de formación temática control social dirigida a funcionarios de la organización."
-    ]
-  },
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const SESION_NUMERO = 1;
 
-  {
-    title: "Educación en Control Social",
-    icon: controlIcon,
-    activities: 4,
-    items: [
-      "Gestionar capacitaciones para la comunidad en tema control social.",
-      "Desarrollar módulo de capacitaciones sobre uso de las TIC para la comunidad en general.",
-      "Desarrollar módulo control social del plan de capacitación dirigido a la comunidad en general.",
-      "Gestionar programa de reconocimiento control social para miembros de la asociación."
-    ]
-  },
+function parseJsonIfString(value) {
+  if (typeof value !== "string") return value;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("[") && !trimmed.startsWith("{")) return value;
 
-  {
-    title: "Estrategia Pedagógica y Enfoque Diferencial",
-    icon: estrategiaIcon,
-    activities: 4,
-    items: [
-      "Ejecutar programa de acciones para la incorporación del enfoque diferencial.",
-      "Ejecución de la estrategia pedagógica y plan de capacitación.",
-      "Implementar plan de comunicaciones dirigido a usuarios.",
-      "Ejecutar actividades para la información de canales de comunicación."
-    ]
-  },
-
-  {
-    title: "Participación Social e Incentivos",
-    icon: participacionIcon,
-    activities: 4,
-    items: [
-      "Ejecutar el plan de incentivos para fortalecer la participación social.",
-      "Ejecutar cronograma de convocatorias y veedurías.",
-      "Incluir espacios para participación ciudadana.",
-      "Ejecutar espacios de formulación y participación comunitaria."
-    ]
-  },
-
-  {
-    title: "Promoción, Prevención y Rendición de Cuentas",
-    icon: promocionIcon,
-    activities: 4,
-    items: [
-      "Ejecutar módulo bienestar y salud.",
-      "Ejecución de campañas de promoción y prevención.",
-      "Gestionar reuniones de rendición de cuentas.",
-      "Ejecutar programa de comunicación territorial."
-    ]
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return value;
   }
-];
+}
 
-function PpssAxes() {
+function normalizeItems(politica) {
+  const raw = parseJsonIfString(
+    politica?.descripcion ??
+      politica?.items ??
+      politica?.actividades ??
+      politica?.lineamientos ??
+      politica?.contenido ??
+      []
+  );
+
+  if (Array.isArray(raw)) {
+    return raw
+      .map((entry) => {
+        const parsedEntry = parseJsonIfString(entry);
+        if (typeof parsedEntry === "string") return parsedEntry.trim();
+        return String(
+          parsedEntry?.text ??
+            parsedEntry?.titulo ??
+            parsedEntry?.descripcion ??
+            parsedEntry?.texto ??
+            ""
+        ).trim();
+      })
+      .filter(Boolean);
+  }
+
+  if (typeof raw === "string") {
+    return raw
+      .split(/\r?\n|;|•/)
+      .map((line) => line.replace(/^[-*]\s*/, "").trim())
+      .filter(Boolean);
+  }
+
+  return [];
+}
+
+function PpssAxes({ organizacionId = 1 }) {
+  const [sesion, setSesion] = useState(null);
+  const [axes, setAxes] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!API_URL) {
+      console.warn("Falta VITE_API_URL en el archivo .env");
+      setSesion(null);
+      setAxes([]);
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const sesionUrl = `${API_URL}/ppss-sesion/${organizacionId}/${SESION_NUMERO}`;
+    const politicasUrl = `${API_URL}/ppss-politicas/${organizacionId}`;
+
+    async function fetchAxesData() {
+      setLoading(true);
+
+      try {
+        const sesionRes = await fetch(sesionUrl, {
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        });
+
+        if (sesionRes.ok) {
+          const sesionJson = await sesionRes.json();
+          const firstSesion = Array.isArray(sesionJson?.sesiones)
+            ? sesionJson.sesiones[0]
+            : null;
+          setSesion(firstSesion ?? null);
+        } else {
+          console.error(
+            `Error HTTP sesión PPSS (${sesionRes.status}):`,
+            sesionUrl
+          );
+          setSesion(null);
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Error de red en sesión PPSS:", error);
+          setSesion(null);
+        }
+      }
+
+      try {
+        const politicasRes = await fetch(politicasUrl, {
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        });
+
+        if (politicasRes.ok) {
+          const politicasJson = await politicasRes.json();
+          const listPoliticas = Array.isArray(politicasJson?.politicas)
+            ? politicasJson.politicas
+            : [];
+
+          setAxes(
+            listPoliticas.map((axis, index) => ({
+              id: axis?.id ?? index,
+              title: axis?.titulo ?? axis?.nombre ?? "",
+              iconUrl: axis?.icono_url ?? "",
+              items: normalizeItems(axis),
+            }))
+          );
+        } else {
+          console.error(
+            `Error HTTP políticas PPSS (${politicasRes.status}):`,
+            politicasUrl
+          );
+          setAxes([]);
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Error de red en políticas PPSS:", error);
+          setAxes([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchAxesData();
+
+    return () => controller.abort();
+  }, [organizacionId]);
+
+  const titulo = sesion?.titulo ?? "";
+  const tituloResaltado = sesion?.titulo_resaltado ?? "";
+  const descripcion = sesion?.descripcion ?? "";
+
   return (
-    <section className="ppss-axes">
-
+    <section
+      className={`ppss-axes ${loading ? "ppss-axes--loading" : ""}`}
+      aria-busy={loading}
+    >
       <div className="ppss-axes__container">
+        {sesion ? (
+          <div className="ppss-axes__header">
+            <span className="section-line-blue"></span>
 
-        {/* HEADER */}
-        <div className="ppss-axes__header">
+            {(titulo || tituloResaltado) && (
+              <h2 className="ppss-axes__title">
+                {titulo}
+                {tituloResaltado ? (
+                  <>
+                    {" "}
+                    <span className="text-gradient-blue">
+                      {tituloResaltado}
+                    </span>
+                  </>
+                ) : null}
+              </h2>
+            )}
 
-          <span className="section-line-blue"></span>
+            {descripcion ? (
+              <p className="ppss-axes__description">{descripcion}</p>
+            ) : null}
+          </div>
+        ) : null}
 
-          <h2 className="ppss-axes__title">
-            Ejes de la{" "}
-            <span className="text-gradient-blue">
-              Política Pública
-            </span>
-          </h2>
+        {axes.length > 0 ? (
+          <div className="ppss-axes__grid">
+            {axes.map((axis, index) => (
+              <div className="ppss-axes__card" key={axis.id ?? index}>
+                {axis.iconUrl ? (
+                  <div className="ppss-axes__icon">
+                    <img
+                      src={axis.iconUrl}
+                      alt={axis.title}
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        e.currentTarget.closest(".ppss-axes__icon")?.remove();
+                      }}
+                    />
+                  </div>
+                ) : null}
 
-          <p className="ppss-axes__description">
-            La Política Pública de Salud y Seguridad Social establece los
-            lineamientos y estrategias para garantizar la participación
-            ciudadana, el control social y la rendición de cuentas en el
-            sector salud.
-          </p>
+                {axis.title ? (
+                  <h3 className="ppss-axes__card-title">{axis.title}</h3>
+                ) : null}
 
-        </div>
-
-        {/* GRID */}
-        <div className="ppss-axes__grid">
-
-          {axes.map((axis, index) => (
-            <div className="ppss-axes__card" key={index}>
-
-              {/* ICON */}
-              <div className="ppss-axes__icon">
-                <img src={axis.icon} alt={axis.title} />
+                {axis.items.length > 0 ? (
+                  <ul className="ppss-axes__list">
+                    {axis.items.map((item, itemIndex) => (
+                      <li key={itemIndex}>{item}</li>
+                    ))}
+                  </ul>
+                ) : null}
               </div>
-
-              {/* TITLE */}
-              <h3 className="ppss-axes__card-title">
-                {axis.title}
-              </h3>
-
-              {/* LIST */}
-              <ul className="ppss-axes__list">
-
-                {axis.items.map((item, itemIndex) => (
-                  <li key={itemIndex}>
-                    {item}
-                  </li>
-                ))}
-
-              </ul>
-
-            </div>
-          ))}
-
-        </div>
+            ))}
+          </div>
+        ) : null}
       </div>
-
     </section>
   );
 }

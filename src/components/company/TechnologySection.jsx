@@ -1,74 +1,220 @@
-import techImg from "../../assets/images/Tecnologia.webp";
+import { useEffect, useState } from "react";
 
-import equipoIcon from "../../assets/Iconos/ecografia.png";
-import especialistasIcon from "../../assets/Iconos/Ferrari8.png";
-import resultadosIcon from "../../assets/Iconos/resonancia.png";
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const BACKEND_ORIGIN = API_URL.replace(/\/api\/?$/, "");
 
-function TechnologySection() {
+function cleanPlainText(value) {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/<\/p>\s*<p[^>]*>/gi, " ")
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .trim();
+}
+
+function resolveIconUrl(icono) {
+  if (!icono || typeof icono !== "string") return "";
+  const raw = icono.trim();
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw)) return raw;
+
+  const normalized = raw.replace(/^\/+/, "");
+  if (normalized.startsWith("storage/") || normalized.startsWith("contenido/")) {
+    return BACKEND_ORIGIN ? `${BACKEND_ORIGIN}/${normalized}` : `/${normalized}`;
+  }
+
+  return BACKEND_ORIGIN
+    ? `${BACKEND_ORIGIN}/storage/${normalized}`
+    : `/storage/${normalized}`;
+}
+
+function TechnologySection({ organizacionId = 1 }) {
+  const [headerData, setHeaderData] = useState(null);
+  const [features, setFeatures] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [failedIcons, setFailedIcons] = useState({});
+  const [imageFailed, setImageFailed] = useState(false);
+
+  useEffect(() => {
+    if (!API_URL) {
+      console.warn("Falta VITE_API_URL en el archivo .env");
+      setHeaderData(null);
+      setFeatures([]);
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const techUrl = `${API_URL}/organizaciones/${organizacionId}/empresa-tecnologia`;
+    const carsUrl = `${API_URL}/organizaciones/${organizacionId}/empresa-tecnologia-car`;
+
+    async function fetchTechnologyData() {
+      setLoading(true);
+      setFailedIcons({});
+      setImageFailed(false);
+
+      try {
+        const res = await fetch(techUrl, {
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        });
+
+        if (res.ok) {
+          const json = await res.json();
+          const list = Array.isArray(json?.tecnologias)
+            ? json.tecnologias
+            : Array.isArray(json?.data)
+            ? json.data
+            : [];
+          setHeaderData(list[0] ?? null);
+        } else {
+          console.error(
+            `Error HTTP empresa-tecnologia (${res.status}):`,
+            techUrl
+          );
+          setHeaderData(null);
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Error de red en empresa-tecnologia:", error);
+          setHeaderData(null);
+        }
+      }
+
+      try {
+        const res = await fetch(carsUrl, {
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        });
+
+        if (res.ok) {
+          const json = await res.json();
+          const list = Array.isArray(json?.caracteristicas)
+            ? json.caracteristicas
+            : Array.isArray(json?.data)
+            ? json.data
+            : [];
+          setFeatures(list);
+        } else {
+          console.error(
+            `Error HTTP empresa-tecnologia-car (${res.status}):`,
+            carsUrl
+          );
+          setFeatures([]);
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Error de red en empresa-tecnologia-car:", error);
+          setFeatures([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchTechnologyData();
+
+    return () => controller.abort();
+  }, [organizacionId]);
+
+  const titulo = cleanPlainText(headerData?.titulo);
+  const tituloResaltado = cleanPlainText(headerData?.titulo_resaltado);
+  const descripcion = cleanPlainText(headerData?.descripcion);
+  const imagenUrl = headerData?.imagen ?? "";
+  const showImage = Boolean(imagenUrl) && !imageFailed;
+
+  if (!loading && !headerData && features.length === 0) {
+    return null;
+  }
+
   return (
-    <section className="technology">
-
+    <section
+      className={`technology ${loading ? "technology--loading" : ""}`}
+      aria-busy={loading}
+    >
       <div className="technology__container">
-
         {/* HEADER */}
-        <div className="technology__header">
-          <h2 className="technology__title">
-            Tecnología de <span className="text-gradient-blue">Punta</span>
-          </h2>
+        {(titulo || tituloResaltado || descripcion) && (
+          <div className="technology__header">
+            {(titulo || tituloResaltado) && (
+              <h2 className="technology__title">
+                {titulo}
+                {tituloResaltado ? (
+                  <>
+                    {" "}
+                    <span className="text-gradient-blue">
+                      {tituloResaltado}
+                    </span>
+                  </>
+                ) : null}
+              </h2>
+            )}
 
-          <p className="technology__description">
-            En Radiólogos Asociados contamos con la infraestructura tecnológica 
-            más avanzada de la región, garantizando diagnósticos precisos y 
-            confiables para nuestros pacientes.
-          </p>
-        </div>
+            {descripcion ? (
+              <p className="technology__description">{descripcion}</p>
+            ) : null}
+          </div>
+        )}
 
         {/* CONTENT */}
-        <div className="technology__content">
+        {(features.length > 0 || showImage) && (
+          <div className="technology__content">
+            {/* IZQUIERDA - CARDS */}
+            {features.length > 0 ? (
+              <div className="technology__list">
+                {features.map((item, index) => {
+                  const key = item?.id ?? index;
+                  const cardTitle = cleanPlainText(item?.titulo);
+                  const cardDesc = cleanPlainText(item?.descripcion);
+                  const iconUrl = resolveIconUrl(item?.icono);
+                  const showIcon = Boolean(iconUrl) && !failedIcons[key];
 
-          {/* IZQUIERDA - CARDS */}
-          <div className="technology__list">
+                  return (
+                    <div className="tech-card" key={key}>
+                      {showIcon ? (
+                        <div className="tech-card__icon">
+                          <img
+                            src={iconUrl}
+                            alt={cardTitle || "Tecnología"}
+                            loading="lazy"
+                            decoding="async"
+                            onError={() =>
+                              setFailedIcons((prev) => ({
+                                ...prev,
+                                [key]: true,
+                              }))
+                            }
+                          />
+                        </div>
+                      ) : null}
 
-            <div className="tech-card">
-              <div className="tech-card__icon">
-                <img src={equipoIcon} alt="Equipos" />
+                      <div>
+                        {cardTitle ? <h3>{cardTitle}</h3> : null}
+                        {cardDesc ? <p>{cardDesc}</p> : null}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-              <div>
-                <h3>Ecógrafo Piel y Uñas</h3>
-                <p>Ultrasonido Dermatológico de Alta Frecuencia Equipo de ultrasonido de alta frecuencia especializado en estructuras superficiales: piel, uñas y tejidos blandos. Visualización en tiempo real con resolución submilimétrica para diagnóstico no invasivo.</p>
-              </div>
-            </div>
+            ) : null}
 
-            <div className="tech-card">
-              <div className="tech-card__icon">
-                <img src={especialistasIcon} alt="Especialistas" />
+            {/* DERECHA - IMAGEN */}
+            {showImage ? (
+              <div className="technology__image">
+                <img
+                  src={imagenUrl}
+                  alt={titulo || tituloResaltado || "Tecnología Médica"}
+                  loading="lazy"
+                  decoding="async"
+                  onError={() => setImageFailed(true)}
+                />
               </div>
-              <div>
-                <h3>Mamógrafo Digital con Tomosíntesis</h3>
-                <p>Diagnóstico Mamario 3D de Alta Precisión
-                Tecnología de imagen en 3D que permite detectar lesiones mamarias con mayor precisión que la mamografía convencional. Reduce falsos positivos y mejora la detección temprana del cáncer de mama.</p>
-              </div>
-            </div>
-
-            <div className="tech-card">
-              <div className="tech-card__icon">
-                <img src={resultadosIcon} alt="Resultados" />
-              </div>
-              <div>
-                <h3>Tomógrafo GE Revolution Ascend</h3>
-                <p>TC 64 Cortes. 72 kW Mod. 6969000-100. Tomógrafo computarizado de gama alta GE Revolution Ascend de 64 cortes con 72 kW de potencia. Alta resolución, baja dosis de radiación y reconstrucción ultrarrápida para estudios cardíacos, oncológicos y de urgencias.</p>
-              </div>
-            </div>
-
+            ) : null}
           </div>
-
-          {/* DERECHA - IMAGEN */}
-          <div className="technology__image">
-            <img src={techImg} alt="Tecnología Médica" />
-          </div>
-
-        </div>
-
+        )}
       </div>
     </section>
   );

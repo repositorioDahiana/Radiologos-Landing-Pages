@@ -1,12 +1,78 @@
-import historia1 from "../../assets/images/History1.webp";
-import historia2 from "../../assets/images/History2.webp";
-import historia3 from "../../assets/images/History3.webp";
-import historia4 from "../../assets/images/History4.webp";
+import { useEffect, useState } from "react";
 
-function HistoryTimeline() {
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+function cleanPlainText(value) {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/<\/p>\s*<p[^>]*>/gi, " ")
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .trim();
+}
+
+function HistoryTimeline({ organizacionId = 1 }) {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [failedImages, setFailedImages] = useState({});
+
+  useEffect(() => {
+    if (!API_URL) {
+      console.warn("Falta VITE_API_URL en el archivo .env");
+      setItems([]);
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const url = `${API_URL}/empresa-historia/${organizacionId}`;
+
+    async function fetchHistory() {
+      setLoading(true);
+      setFailedImages({});
+
+      try {
+        const res = await fetch(url, {
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        });
+
+        if (!res.ok) {
+          console.error(`Error HTTP empresa-historia (${res.status}):`, url);
+          setItems([]);
+          return;
+        }
+
+        const json = await res.json();
+        const list = Array.isArray(json?.datos) ? json.datos : [];
+        setItems(list);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Error de red en empresa-historia:", error);
+          setItems([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchHistory();
+
+    return () => controller.abort();
+  }, [organizacionId]);
+
+  if (!loading && items.length === 0) {
+    return null;
+  }
+
   return (
-    <section className="history">
-
+    <section
+      className={`history ${loading ? "history--loading" : ""}`}
+      aria-busy={loading}
+    >
       <div className="history__container">
         <h2 className="history__title">
           Reseña <span className="text-gradient-blue">Histórica</span>
@@ -14,77 +80,48 @@ function HistoryTimeline() {
 
         <div className="section-line-blue history__line"></div>
 
-        <div className="history__timeline">
+        {items.length > 0 ? (
+          <div className="history__timeline">
+            {items.map((item, index) => {
+              const key = item?.id ?? index;
+              const isReverse = index % 2 === 1;
+              const year = cleanPlainText(item?.year);
+              const titulo = cleanPlainText(item?.titulo);
+              const descripcion = cleanPlainText(item?.descripcion);
+              const imagenUrl = item?.imagen ?? "";
+              const showImage = Boolean(imagenUrl) && !failedImages[key];
 
-          {/* 1980 */}
-          <div className="history__item">
-            <div className="history__content">
-              <span className="history__year">1980</span>
-              <h3>Nace Radiólogos Asociados</h3>
-              <p>
-                Por iniciativa de dos destacados profesionales de la medicina,
-                nacemos en Pereira como el Centro Radiológico Ecográfico y Escanográfico, 
-                pioneros en la imagen diagnóstica en Risaralda, hoy Radiólogos Asociados. 
-              </p>
-            </div>
+              return (
+                <div
+                  className={`history__item ${
+                    isReverse ? "history__item--reverse" : ""
+                  }`}
+                  key={key}
+                >
+                  <div className="history__content">
+                    {year ? <span className="history__year">{year}</span> : null}
+                    {titulo ? <h3>{titulo}</h3> : null}
+                    {descripcion ? <p>{descripcion}</p> : null}
+                  </div>
 
-            <div className="history__image">
-              <img src={historia1} alt="Fundación" />
-            </div>
+                  {showImage ? (
+                    <div className="history__image">
+                      <img
+                        src={imagenUrl}
+                        alt={titulo || year || "Reseña histórica"}
+                        loading="lazy"
+                        decoding="async"
+                        onError={() =>
+                          setFailedImages((prev) => ({ ...prev, [key]: true }))
+                        }
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
-
-          {/* 1994 */}
-          <div className="history__item history__item--reverse">
-            <div className="history__content">
-              <span className="history__year">1994</span>
-              <h3>Nace CEDICAF S.A.</h3>
-              <p>
-                Como respuesta al crecimiento del sector y la evolución tecnológica, 
-                se crea CEDICAF S.A., especializada en resonancia magnética en el Eje Cafetero. 
-              </p>
-            </div>
-
-            <div className="history__image">
-              <img src={historia2} alt="CEDICAF" />
-            </div>
-          </div>
-
-          {/* 2014 */}
-          <div className="history__item">
-            <div className="history__content">
-              <span className="history__year">2014</span>
-              <h3>DIAXME llega a Villavicencio</h3>
-              <p>
-                Se crea DIAXME, integrando servicios de tomografía, resonancia magnética, 
-                rayos X y ecografía, fortaleciendo la atención integral en el centro occidente del país. 
-              </p>
-            </div>
-
-            <div className="history__image">
-              <img src={historia3} alt="DIAXME" />
-            </div>
-          </div>
-
-          {/* ACTUALIDAD */}
-          <div className="history__item history__item--reverse">
-            <div className="history__content">
-              <span className="history__year">Hoy</span>
-              <h3>Presencia Nacional y Medicina Nuclear</h3>
-              <p>
-                Contamos con presencia en Pereira, Armenia, Tuluá, Cartago, Ibagué y 
-                Villavicencio. Somos pioneros en medicina nuclear en Ibagué y referentes 
-                a nivel nacional en diagnóstico especializado, ofreciendo respaldo, experiencia 
-                y confianza en cada resultado. 
-              </p>
-            </div>
-
-            <div className="history__image">
-              <img src={historia4} alt="Actualidad" />
-            </div>
-          </div>
-
-        </div>
-
+        ) : null}
       </div>
     </section>
   );
